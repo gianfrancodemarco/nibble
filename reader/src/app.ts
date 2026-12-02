@@ -1213,6 +1213,12 @@ document.addEventListener("keydown", (e) => {
       body.dispatchEvent(new CustomEvent("stepvisual", { detail: { delta: e.shiftKey ? -1 : 1 } }));
     }
   }
+  const zoom = zoomKeyDelta(key);
+  if (zoom !== null) {
+    // + − 0 zoom the active card's map; any other body ignores the event
+    const body = document.querySelector(".nibble.active .visual-body");
+    if (body) body.dispatchEvent(new CustomEvent("zoomvisual", { detail: { delta: zoom } }));
+  }
   if (key === "d") setDial(dialToggle(dialLevel));
   if (key === "c") {
     e.preventDefault(); // or the c itself lands in the focused textarea

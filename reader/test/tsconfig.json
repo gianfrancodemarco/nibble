@@ -26,6 +26,8 @@
     "../src/live.ts",
     "../src/chat.ts",
     "../src/shell.ts",
+    "fixtures/crowded-tiered.ts",
+    "fixtures/ringed-cross.ts",
     "host.test.ts",
     "map.test.ts",
     "sequence.test.ts",
