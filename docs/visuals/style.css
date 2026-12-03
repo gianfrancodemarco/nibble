@@ -298,7 +298,32 @@ button:hover { border-color: var(--accent); }
 .code-chip:hover rect, .code-chip:focus rect { fill: var(--accent); }
 .code-chip:hover text, .code-chip:focus text { fill: #fff; }
 
-/* map */
+/* map: the body fills its slot (and a compare pane); the SVG fills the
+   body, so the fit picture sits centred with the slot's spare room as the
+   zoom viewport. The − n× + controls are HTML, pixel-sized at any zoom. */
+.vis-map-body {
+  position: relative; width: 100%; height: 100%;
+  flex: 1 1 0; min-height: 0; user-select: none;
+}
+.vis-map-body > svg { display: block; width: 100%; height: 100%; }
+.cmp-pane .vis-map-body { height: auto; flex: none; } /* sized by its aspect ratio */
+.cmp-pane .map-zoom { display: none; } /* a pane is too small for the controls; pinch and drag still work */
+.vis-map-body.zoomed { cursor: grab; }
+.vis-map-body.dragging, .vis-map-body.dragging [data-anchor] { cursor: grabbing; }
+.map-zoom {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2;
+  display: flex; align-items: center; gap: 2px; padding: 2px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  opacity: .55; transition: opacity .15s;
+}
+.vis-map-body:hover .map-zoom, .vis-map-body.zoomed .map-zoom, .map-zoom:focus-within { opacity: 1; }
+.map-zoom button {
+  height: 22px; min-width: 22px; padding: 0 4px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer;
+}
+.map-zoom .zfit { font: 600 10.5px var(--mono); min-width: 34px; }
+.map-zoom button:hover:not(:disabled), .map-zoom button:focus-visible { color: var(--accent); background: var(--accent-soft); }
+.map-zoom button:disabled { opacity: .35; cursor: default; }
 .vis-map .zone rect { fill: none; stroke: var(--line); stroke-width: 1.2; }
 .vis-map .zone.rest rect { stroke-dasharray: 2 5; }
 .vis-map .zone.dependent rect { stroke-dasharray: 7 5; }

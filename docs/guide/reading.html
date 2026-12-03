@@ -49,6 +49,7 @@
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>previous / next nibble (camera move, not a page swap) — also <kbd>home</kbd> / <kbd>end</kbd>, the ‹ › buttons at the canvas edges, a number on the rail up top, a click on the neighbour peeking at the edge, or a sideways trackpad swipe</td></tr>
     <tr><td><kbd>f</kbd></td><td>fullscreen: the visual fills the window with the claim as a caption (also ⤢ on the visual, or double-click it); <kbd>←</kbd> <kbd>→</kbd> keep stepping, chips open the code as a sheet, <kbd>esc</kbd> hands the visual back with its state intact</td></tr>
     <tr><td><kbd>space</kbd></td><td>play / step the active visual (step a sequence, jump the timeline cursor, flip a compare; <kbd>shift</kbd> reverses)</td></tr>
+    <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>zoom the active map in, out, back to fit — or pinch / <kbd>⌘</kbd>-scroll over it, and drag to pan; the − n× + controls on the map do the same. Zoom survives fullscreen and resets when the dial redraws</td></tr>
     <tr><td><kbd>d</kbd></td><td>detail dial: flip every visual between overview and standard (deep arrives in <span class="soon">v0.2</span>)</td></tr>
     <tr><td><kbd>e</kbd></td><td>open the evidence drawer (the code behind the selection)</td></tr>
     <tr><td><kbd>c</kbd></td><td>write in the chat, fixed on the right: a thread on the selection or the nibble</td></tr>
@@ -60,12 +61,12 @@
     <tr><td><kbd>q</kbd></td><td>close without answering</td></tr>
   </tbody>
 </table>
-<p class="meta" style="color:var(--muted);font-size:13px">In the v0.1 reader, <kbd>←</kbd> <kbd>→</kbd> (also <kbd>home</kbd> / <kbd>end</kbd>, the ‹ › buttons at the canvas edges, a numbered segment of the rail up top — it wears the card's message count — a click on the neighbour peeking at the edge, or a sideways trackpad swipe), <kbd>f</kbd> (fullscreen), <kbd>space</kbd>, <kbd>d</kbd> (the dial, up top), <kbd>c</kbd> (write in the chat), <kbd>s</kbd> (send your held drafts), <kbd>esc</kbd> and <kbd>?</kbd> (the help popover) are live. The plate's description sits folded on one line under the title with a <i>more</i> toggle, so the dial never moves the card. Before the first nibble lands the chat waits, locked, and says so. Clicking does the rest: selecting an element pins the conversation to it (<span class="mono">n2:cache</span>), its <span class="mono">&lt;/&gt;</span> chip or any ref opens the code drawer, a line number in the drawer selects that line to comment on (shift-click for a range; <kbd>esc</kbd> clears the lines before it closes the drawer), and a message-count badge on an element, a card or a drawer line opens its thread.</p>
+<p class="meta" style="color:var(--muted);font-size:13px">In the v0.1 reader, <kbd>←</kbd> <kbd>→</kbd> (also <kbd>home</kbd> / <kbd>end</kbd>, the ‹ › buttons at the canvas edges, a numbered segment of the rail up top — it wears the card's message count — a click on the neighbour peeking at the edge, or a sideways trackpad swipe), <kbd>f</kbd> (fullscreen), <kbd>space</kbd>, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> (zoom a map; pinch and drag too), <kbd>d</kbd> (the dial, up top), <kbd>c</kbd> (write in the chat), <kbd>s</kbd> (send your held drafts), <kbd>esc</kbd> and <kbd>?</kbd> (the help popover) are live. The plate's description sits folded on one line under the title with a <i>more</i> toggle, so the dial never moves the card. Before the first nibble lands the chat waits, locked, and says so. Clicking does the rest: selecting an element pins the conversation to it (<span class="mono">n2:cache</span>), its <span class="mono">&lt;/&gt;</span> chip or any ref opens the code drawer, a line number in the drawer selects that line to comment on (shift-click for a range; <kbd>esc</kbd> clears the lines before it closes the drawer), and a message-count badge on an element, a card or a drawer line opens its thread.</p>
 
 <h4 id="visuals">The visuals</h4>
 <p>Each visual renders as interactive SVG. The reader lays it out from what the agent declared: the agent sends the meaning, the reader draws the pixels.</p>
 <div class="cards">
-  <div class="card"><b>map</b><p>Click a node: it and its edges highlight, the rest dims. Its <span class="mono">&lt;/&gt;</span> chip opens the code in the drawer.</p></div>
+  <div class="card"><b>map</b><p>Click a node: it and its edges highlight, the rest dims. Its <span class="mono">&lt;/&gt;</span> chip opens the code in the drawer. Pinch or <kbd>+</kbd> to zoom up to 4×, drag to pan, <kbd>0</kbd> to fit. Rows settle beside what they connect to, edges bend around boxes they don't belong to, and a label that would land on something stays in its edge's tooltip.</p></div>
   <div class="card"><b>sequence</b><p>Step message by message (<kbd>space</kbd> or click a step); each step you reach is selected and its code opens in the drawer. Branches (<i>alt</i>) show where it could have gone.</p></div>
   <div class="card"><b>timeline</b><p>Scrub time: events ahead of the cursor fade to pending. You can toggle precomputed states, for example "jitter off / on".</p></div>
   <div class="card"><b>compare</b><p>Flip between before and after: code (with its trust badge), a map, or metrics aligned to read across.</p></div>
@@ -73,7 +74,7 @@
 <div class="demo">
   <div class="demobar">
     <b>Live demo: the real reader, on a real plate.</b>
-    <span><kbd>←</kbd> <kbd>→</kbd> nibbles · <kbd>f</kbd> fullscreen · <kbd>space</kbd> step / scrub / flip · click a node, then <kbd>c</kbd> to chat about it · the agent's replies are real, rounds you send stay local to this page</span>
+    <span><kbd>←</kbd> <kbd>→</kbd> nibbles · <kbd>f</kbd> fullscreen · <kbd>space</kbd> step / scrub / flip · pinch or <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> to zoom a map, drag to pan · click a node, then <kbd>c</kbd> to chat about it · the agent's replies are real, rounds you send stay local to this page</span>
     <span style="margin-left:auto"><a href="../visuals/reader.html" target="_blank">open full screen ↗</a></span>
   </div>
   <iframe src="../visuals/reader.html" title="nibble reader demo: a four-nibble plate using every visual kind" loading="lazy"></iframe>

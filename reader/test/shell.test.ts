@@ -37,3 +37,12 @@ t("shortcutKey leaves chords and typing to the browser", () => {
   eq(shortcutKey({ ...plain, key: "?" }, false), "?", "shift is part of the key, so ? still opens the help");
   eq(shortcutKey(plain, true), null, "a key typed into a field is text");
 });
+
+t("zoomKeyDelta maps + = − 0 and nothing else", () => {
+  eq(zoomKeyDelta("+"), 1);
+  eq(zoomKeyDelta("="), 1);
+  eq(zoomKeyDelta("-"), -1);
+  eq(zoomKeyDelta("0"), 0);
+  eq(zoomKeyDelta("d"), null);
+  eq(zoomKeyDelta("ArrowLeft"), null);
+});

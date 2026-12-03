@@ -57,3 +57,12 @@ function shortcutKey(e: KeyLike, inField: boolean): string | null {
   if (inField || e.metaKey || e.ctrlKey || e.altKey) return null;
   return e.key;
 }
+
+// zoomKeyDelta: what a single key asks of the active card's map — in (+ or
+// =), out (−), back to fit (0); null for any other key.
+function zoomKeyDelta(key: string): number | null {
+  if (key === "+" || key === "=") return 1;
+  if (key === "-") return -1;
+  if (key === "0") return 0;
+  return null;
+}
