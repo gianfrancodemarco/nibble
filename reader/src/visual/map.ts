@@ -774,24 +774,30 @@ function renderMapVisual(v: MapVisual, ctx: RenderCtx): Element {
   // The body: the SVG and, bottom-right, the − n× + controls.
   const wrap = document.createElement("div");
   wrap.className = "vis-map-body";
+  // the picture's proportions: a phone sizes the slot to them instead of
+  // floating a wide map in a tall box
+  wrap.style.setProperty("--ar", `${bounds.w} / ${bounds.h}`);
   // in a slot the body fills it; where nothing sizes it (a compare pane)
   // the picture's own aspect gives it its height, as the bare SVG did
   wrap.style.aspectRatio = `${bounds.w} / ${bounds.h}`;
   wrap.appendChild(svg);
   const ctrl = document.createElement("div");
   ctrl.className = "map-zoom";
-  const mkBtn = (cls: string, text: string, title: string): HTMLButtonElement => {
+  const mkBtn = (cls: string, text: string, title: string, glyph?: Parameters<typeof icon>[0]): HTMLButtonElement => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = cls;
-    b.textContent = text;
+    if (glyph) {
+      b.innerHTML = icon(glyph, 15);
+      b.ariaLabel = title;
+    } else b.textContent = text;
     b.title = title;
     ctrl.appendChild(b);
     return b;
   };
-  const zout = mkBtn("zout", "−", "zoom out (−)");
+  const zout = mkBtn("zout", "−", "zoom out (−)", "minus");
   const zfit = mkBtn("zfit", zoomLabel(1), "fit (0)");
-  const zin = mkBtn("zin", "+", "zoom in (+)");
+  const zin = mkBtn("zin", "+", "zoom in (+)", "plus");
   wrap.appendChild(ctrl);
 
   // Zoom and pan: the pure model, applied as the view group's transform.

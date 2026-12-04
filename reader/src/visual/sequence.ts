@@ -125,16 +125,32 @@ function renderSequenceVisual(v: SequenceVisual, ctx: RenderCtx): Element {
   });
   svg.appendChild(stepsG);
 
-  // step control: ▸ advances, ◂ goes back, clicking a step jumps to it.
-  // Stepping walks the drawn subset only.
+  // step control: an HTML bar under the picture — back, the count and the
+  // current step's label, forward — sized for a finger at any zoom; clicking
+  // a step jumps to it. Stepping walks the drawn subset only.
   let shown = 0;
   const total = drawn.length;
-  const ctrl = svgEl("g", { class: "seq-ctrl", transform: `translate(${l.w - 92} ${l.h - 14})` });
-  const back = svgEl("text", { x: 0, y: 0, class: "btn", role: "button" }, "◂");
-  const fwd = svgEl("text", { x: 18, y: 0, class: "btn", role: "button" }, "▸");
-  const counter = svgEl("text", { x: 40, y: 0, class: "count" }, "");
-  ctrl.append(back, fwd, counter);
-  svg.appendChild(ctrl);
+  const wrap = document.createElement("div");
+  wrap.className = "vis-seq-body";
+  wrap.appendChild(svg);
+  const ctrl = document.createElement("div");
+  ctrl.className = "seq-ctrl";
+  const mkBtn = (cls: string, label: string, name: Parameters<typeof icon>[0]): HTMLButtonElement => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.title = b.ariaLabel = label;
+    b.innerHTML = icon(name, 16);
+    return b;
+  };
+  const back = mkBtn("seq-back", "previous step (shift+space)", "chevronLeft");
+  const fwd = mkBtn("seq-fwd", "next step (space)", "chevronRight");
+  const counter = document.createElement("span");
+  counter.className = "count";
+  const now = document.createElement("span");
+  now.className = "now";
+  ctrl.append(back, counter, fwd, now);
+  wrap.appendChild(ctrl);
 
   const apply = () => {
     stepsG.querySelectorAll<SVGGElement>(".step").forEach((g) => {
@@ -143,8 +159,12 @@ function renderSequenceVisual(v: SequenceVisual, ctx: RenderCtx): Element {
       g.classList.toggle("cur", pos === shown - 1);
     });
     counter.textContent = `${shown}/${total}`;
+    const cur = shown > 0 ? v.steps[drawn[shown - 1]] : undefined;
+    now.textContent = cur ? cur.label : total ? "step through the calls" : "";
+    back.disabled = shown <= 0;
+    fwd.disabled = shown >= total;
   };
-  // every reveal — a click, space, the ▸ ◂ controls — names the current
+  // every reveal — a click, space, the step buttons — names the current
   // step to the host, which selects it and opens its code
   const announce = () => {
     svg.dispatchEvent(new CustomEvent("seqstep", { bubbles: true, detail: { id: seqCurrentId(shown, drawn, v.steps) } }));
@@ -162,12 +182,12 @@ function renderSequenceVisual(v: SequenceVisual, ctx: RenderCtx): Element {
     apply();
     announce();
   });
-  svg.addEventListener("stepvisual", (e) => {
+  wrap.addEventListener("stepvisual", (e) => {
     step((e as CustomEvent<{ delta: number }>).detail.delta);
   });
   apply();
 
-  return svg;
+  return wrap;
 }
 
 visualRenderers.sequence = renderSequenceVisual;

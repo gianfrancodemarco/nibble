@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)">
 <title>nibble</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -12,9 +14,11 @@
 <div id="app">
 <div id="page">
 <header id="top">
-  <span class="brand">nibble<span class="bite"></span></span>
-  <span id="plate-title">loading…</span>
-  <span id="plate-meta" class="meta"></span>
+  <span class="brand" aria-label="nibble"><span class="bite" aria-hidden="true"></span><span class="word">nibble</span></span>
+  <div class="ptitle">
+    <span id="plate-title">loading…</span>
+    <span id="plate-meta" class="meta"></span>
+  </div>
   <span class="spacer"></span>
   <nav id="rail" aria-label="nibbles"></nav>
   <span id="progress" class="meta"></span>
@@ -27,12 +31,12 @@
 <div id="main">
 <main id="canvas" aria-label="plate">
   <div id="strip"></div>
-  <button id="prev" class="stepbtn" type="button" title="previous nibble (←)" aria-label="previous nibble">‹</button>
-  <button id="next" class="stepbtn" type="button" title="next nibble (→)" aria-label="next nibble">›</button>
+  <button id="prev" class="stepbtn" type="button" title="previous nibble (←)" aria-label="previous nibble"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="stepbtn" type="button" title="next nibble (→)" aria-label="next nibble"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 </main>
 <div id="help" role="dialog" aria-label="keyboard shortcuts" hidden>
-  <div class="krow"><kbd>← →</kbd><span>previous / next nibble — or swipe, click a neighbour, the ‹ › buttons at the edges, or a number up top; <kbd>home</kbd> / <kbd>end</kbd> jump</span></div>
-  <div class="krow"><kbd>f</kbd><span>fullscreen — the visual fills the window (also ⤢ on the visual, or double-click it); ← → keep stepping</span></div>
+  <div class="krow"><kbd>← →</kbd><span>previous / next nibble — or swipe, click a neighbour, the arrows at the edges, or a number up top; <kbd>home</kbd> / <kbd>end</kbd> jump</span></div>
+  <div class="krow"><kbd>f</kbd><span>fullscreen — the visual fills the window (also the expand button on the visual, or double-click it); ← → keep stepping</span></div>
   <div class="krow"><kbd>⎵</kbd><span>step the visual — sequence steps, timeline cursor, compare flip; <kbd>shift</kbd> reverses</span></div>
   <div class="krow"><kbd>+ − 0</kbd><span>zoom a map in / out / back to fit — or pinch, <kbd>⌘</kbd>-scroll, and drag to pan; the − n× + controls on the map do the same</span></div>
   <div class="krow"><kbd>d</kbd><span>detail dial — overview / standard</span></div>
@@ -43,10 +47,22 @@
   <p class="kfoot">Chips open the code behind a thing; click a line number there to comment on that line, shift-click for a range. <b>Send</b> in the chat is what wakes the agent; held drafts go out with the next send.</p>
 </div>
 </div>
+
+<!-- the dock: on a phone, the controls sit under the thumb — stepping, the
+     count, the dial and the chat; on a wide screen the top bar has them -->
+<nav id="dock" aria-label="plate controls">
+  <button id="dock-prev" class="dockbtn" type="button" aria-label="previous nibble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <span id="dock-count" class="mono" aria-live="polite"></span>
+  <button id="dock-next" class="dockbtn" type="button" aria-label="next nibble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <span class="spacer"></span>
+  <span id="dock-dial" role="group" aria-label="detail dial"><button type="button" class="dial-pos" data-level="overview">overview</button><button type="button" class="dial-pos on" data-level="standard">standard</button></span>
+  <button id="dock-chat" class="dockbtn" type="button" aria-label="open the chat"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span id="dock-count-chat" class="rcount" hidden></span><span id="dock-live" class="pulse" hidden></span></button>
+</nav>
 </div>
 
+<div id="scrim" hidden></div>
 <aside id="chat" aria-label="conversation">
-  <button id="chat-rail" title="open the chat (c)">
+  <button id="chat-rail" type="button" title="open the chat (c)">
     <span class="rlabel">chat</span>
     <span id="rail-count" class="rcount" hidden></span>
     <span id="rail-live" class="pulse" hidden></span>
@@ -56,17 +72,17 @@
       <div class="chat-head">
         <span class="chat-name">Chat <span id="chat-count" class="rcount" hidden></span> <span id="chat-live" class="pulse" hidden title="the agent is answering"></span></span>
         <span class="spacer"></span>
-        <button id="chat-close" title="collapse the chat (c)">›</button>
+        <button id="chat-close" type="button" class="iconbtn" title="collapse the chat (c)" aria-label="close the chat"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
       <div id="chat-turn" class="meta"></div>
     </header>
     <div id="threads"></div>
     <div id="composer">
       <div id="composer-on" class="meta mono"></div>
-      <textarea id="composer-text" rows="3" placeholder="disagree on the thing itself…"></textarea>
+      <textarea id="composer-text" rows="3" placeholder="disagree on the thing itself…" aria-label="your message"></textarea>
       <div class="acts">
-        <button id="composer-hold" title="keep as a draft, to send with the next message (⇧⌘⏎)">Hold <small>⇧⌘⏎</small></button>
-        <button id="composer-send" class="primary" title="send this message and every draft; the agent wakes (⌘⏎)">Send <small>⌘⏎</small></button>
+        <button id="composer-hold" type="button" title="keep as a draft, to send with the next message (⇧⌘⏎)">Hold <small>⇧⌘⏎</small></button>
+        <button id="composer-send" type="button" class="primary" title="send this message and every draft; the agent wakes (⌘⏎)">Send <small>⌘⏎</small></button>
       </div>
     </div>
   </div>
@@ -76,19 +92,19 @@
 <!-- fullscreen: the active card covers the window; these are the stage's own controls -->
 <div id="fs-ctl" aria-label="fullscreen controls">
   <span id="fs-count" class="meta mono"></span>
-  <button id="fs-prev" class="stepbtn" type="button" title="previous nibble (←)" aria-label="previous nibble">‹</button>
-  <button id="fs-next" class="stepbtn" type="button" title="next nibble (→)" aria-label="next nibble">›</button>
-  <button id="fs-close" class="iconbtn" type="button" title="leave fullscreen (esc, f)" aria-label="leave fullscreen">✕</button>
+  <button id="fs-prev" class="stepbtn" type="button" title="previous nibble (←)" aria-label="previous nibble"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="fs-next" class="stepbtn" type="button" title="next nibble (→)" aria-label="next nibble"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="fs-close" class="iconbtn" type="button" title="leave fullscreen (esc, f)" aria-label="leave fullscreen"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 
 <aside id="drawer" hidden>
   <header>
-    <span class="caret" aria-hidden="true">▾</span>
+    <svg class="icon caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     <span id="drawer-path"></span>
     <span id="drawer-range"></span>
     <span id="drawer-trust" class="trust"></span>
     <span class="spacer"></span>
-    <button id="drawer-close" title="close the drawer (esc)">×</button>
+    <button id="drawer-close" type="button" class="iconbtn" title="close the drawer (esc)" aria-label="close the drawer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
   <div id="drawer-note" class="meta" hidden></div>
   <pre id="drawer-code" class="mono"></pre>

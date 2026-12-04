@@ -124,7 +124,7 @@ function renderCompareVisual(v: CompareVisual, ctx: RenderCtx): Element {
   const flip = document.createElement("button");
   flip.type = "button";
   flip.className = "cmp-flip";
-  flip.textContent = "⇄ flip";
+  flip.innerHTML = `${icon("flip", 15)}<span>flip</span>`;
   const order: Array<"after" | "before" | null> = ["after", "before", null];
   let i = -1;
   flip.addEventListener("click", (e) => {
