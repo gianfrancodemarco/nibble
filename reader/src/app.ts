@@ -49,6 +49,11 @@ let drawerTarget: string | null = null; // a reply ref's drawer belongs to its t
 let drawerLines: LineSel | null = null;
 let drawerQuery: string | null = null; // what the drawer shows; re-opening the same code keeps the selection
 const read = new Set<number>(); // cards visited, for the rail only
+
+// compact: a phone-sized window — one column, the dock at the bottom, the
+// chat a sheet over the plate rather than a column beside it.
+const compactQuery = matchMedia("(max-width: 720px)");
+const compact = (): boolean => compactQuery.matches;
 let knownCards = 0; // cards already on screen, for the arrival animation
 let painted = false; // first paint done — later cards are arrivals, animated
 let fsOn = false; // fullscreen: the active card covers the window
@@ -116,16 +121,15 @@ function buildNibbleCard(nb: NibbleData, i: number): HTMLElement {
   tpl.innerHTML = `<article class="nibble${i === active ? " active" : ""}${fsOn && i === active ? " fs" : ""}" data-i="${i}">
     <div class="nbody">
       <div class="visual">
-        <div class="vhead"><span class="kind">${esc(vs.kind)}</span></div>
         ${expandButton()}
         <span class="soon">${esc(vs.detail)} — this build has no ${esc(vs.kind)} renderer</span>
         ${vs.anchors.length ? `<div class="anchors">${vs.anchors.map((a) => `<span class="anchor">${esc(a)}</span>`).join("")}</div>` : ""}
       </div>
       <aside class="nside">
-        <h2>nibble ${nb.n}</h2>
-        <p class="ntitle">${proseToHtml(nb.title, drawn)}</p>
+        <div class="ntop"><span class="nno" title="nibble ${nb.n}">${nb.n}</span><h2 class="ntitle"><span class="vh">nibble ${nb.n}: </span>${proseToHtml(nb.title, drawn)}</h2></div>
         ${desc !== null ? `<p class="desc">${proseToHtml(desc, drawn)}</p>` : ""}
         ${nb.because ? `<p class="because">over budget because: ${esc(nb.because)}</p>` : ""}
+        <div class="nmeta"><span class="nkind">${esc(vs.kind)}</span></div>
       </aside>
     </div>
   </article>`;
@@ -134,7 +138,7 @@ function buildNibbleCard(nb: NibbleData, i: number): HTMLElement {
 
 // expandButton: ⤢ on a visual — fullscreen (f)
 function expandButton(): string {
-  return `<button type="button" class="expand" title="fullscreen (f)" aria-label="fullscreen">⤢</button>`;
+  return `<button type="button" class="expand" title="fullscreen (f)" aria-label="fullscreen">${icon("expand", 16)}</button>`;
 }
 
 function buildLedgerCard(ledger: LedgerData, i: number): HTMLElement {
@@ -152,10 +156,10 @@ function buildLedgerCard(ledger: LedgerData, i: number): HTMLElement {
   nbody.appendChild(slot);
   const side = document.createElement("aside");
   side.className = "nside";
-  side.innerHTML = `<h2>not-shown ledger</h2>
-    <p class="ntitle">${ledger.hunks.length === 0
+  side.innerHTML = `<div class="ntop"><span class="nno" title="not-shown ledger">${icon("list", 16)}</span><h2 class="ntitle"><span class="vh">not-shown ledger: </span>${ledger.hunks.length === 0
       ? "Every hunk of the diff was shown."
-      : "What this walkthrough never showed — the rest of the diff, open to comments."}</p>`;
+      : "What this walkthrough never showed — the rest of the diff, open to comments."}</h2></div>
+    <div class="nmeta"><span class="nkind">not-shown ledger</span></div>`;
   nbody.appendChild(side);
   card.appendChild(nbody);
   return card;
@@ -285,7 +289,7 @@ function foldPlateDesc(): void {
 function setDial(level: DialLevel): void {
   if (level === dialLevel) return;
   dialLevel = level;
-  document.querySelectorAll<HTMLButtonElement>("#dial .dial-pos").forEach((b) => {
+  document.querySelectorAll<HTMLButtonElement>(".dial-pos").forEach((b) => {
     b.classList.toggle("on", b.dataset.level === level);
   });
   render(); // redraw in place: layout is computed from the full document
@@ -457,7 +461,8 @@ function rail(): void {
     const b = el.children[i] as HTMLButtonElement;
     b.className = seg.state;
     b.title = b.ariaLabel = seg.title;
-    b.textContent = seg.label;
+    if (isLedgerCard(i)) b.innerHTML = icon("list", 14);
+    else b.textContent = seg.label;
     if (seg.badge) {
       const badge = document.createElement("span");
       badge.className = "rail-badge";
@@ -467,6 +472,9 @@ function rail(): void {
   });
   $<HTMLButtonElement>("#prev").disabled = active <= 0;
   $<HTMLButtonElement>("#next").disabled = active >= want - 1;
+  $<HTMLButtonElement>("#dock-prev").disabled = active <= 0;
+  $<HTMLButtonElement>("#dock-next").disabled = active >= want - 1;
+  $("#dock-count").textContent = want ? `${Math.min(active, want - 1) + 1} / ${want}` : "";
 }
 
 // --- fullscreen: the active card over the whole window ---
@@ -507,6 +515,8 @@ function attachDrawer(): void {
   const card = document.querySelector(".nibble.active");
   if (card) card.appendChild(d);
   d.hidden = false;
+  // on a phone the drawer is the card's last section: bring it into view
+  if (compact()) requestAnimationFrame(() => d.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 }
 
 // closeDrawer re-homes the drawer to the body: a strip rebuild or a card
@@ -702,12 +712,22 @@ function threads(): ChatThread[] {
 
 // setChatOpen: open is a full-height column, closed a slim rail. The canvas
 // takes the width either way; the camera recentres once the panel settles.
+// On a phone the chat is a sheet: open covers the plate under a scrim, and
+// the keyboard stays down until the reader taps into the composer.
 function setChatOpen(open: boolean): void {
   if (open === chatOpen) return;
   chatOpen = open;
   $("#chat").classList.toggle("collapsed", !open);
+  $("#scrim").hidden = !(open && compact());
+  $("#dock-chat").setAttribute("aria-expanded", String(open));
   renderChat();
-  if (open) $<HTMLTextAreaElement>("#composer-text").focus();
+  if (open && !compact()) $<HTMLTextAreaElement>("#composer-text").focus();
+}
+
+// leaveSheet: on a phone, a jump from the chat to the plate closes the sheet
+// so the reader sees where they landed.
+function leaveSheet(): void {
+  if (compact()) setChatOpen(false);
 }
 
 // focusComposer: `c` opens the chat if needed and puts the cursor in it.
@@ -816,12 +836,12 @@ function renderChat(): void {
   send.title = turn.locked ? turn.text : "send this message and every draft; the agent wakes (⌘⏎)";
   // the header: the count and a live marker while the agent is answering
   const total = ths.reduce((n, t) => n + t.messages.length, 0);
-  for (const id of ["#chat-count", "#rail-count"]) {
+  for (const id of ["#chat-count", "#rail-count", "#dock-count-chat"]) {
     const count = $(id);
     count.hidden = total === 0;
     count.textContent = String(total);
   }
-  for (const id of ["#chat-live", "#rail-live"]) ($(id) as HTMLElement).hidden = plate.thread.turn !== "agent";
+  for (const id of ["#chat-live", "#rail-live", "#dock-live"]) ($(id) as HTMLElement).hidden = plate.thread.turn !== "agent";
 
   const list = $("#threads");
   const scroll = list.scrollTop;
@@ -845,7 +865,7 @@ function renderChat(): void {
     const head = `<header><button type="button" class="tchip mono" title="go to it on the plate">${esc(th.target || "plate")}</button>${lines}</header>`;
     const msgs = th.messages.map((m) => {
       if (m.from === "draft") {
-        return `<div class="msg draft"><span class="who">you · unsent</span><p>${esc(m.text)}</p><button type="button" class="rm" data-draft="${m.draftKey}" title="remove this draft">×</button></div>`;
+        return `<div class="msg draft"><span class="who">you · unsent</span><p>${esc(m.text)}</p><button type="button" class="rm" data-draft="${m.draftKey}" title="remove this draft" aria-label="remove this draft">${icon("close", 14)}</button></div>`;
       }
       if (m.from === "reader") {
         return `<div class="msg reader"><span class="who">you</span><p>${esc(m.text)}</p></div>`;
@@ -882,15 +902,15 @@ function applyBadges(ths: readonly ChatThread[]): void {
   strip.querySelectorAll<HTMLElement>(".nibble").forEach((card) => {
     const i = Number(card.dataset.i);
     const n = counts.cards.get(i) ?? 0;
-    const h2 = card.querySelector(".nside h2");
-    if (h2 && n) {
+    const meta = card.querySelector(".nside .nmeta");
+    if (meta && n) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "msg-badge card-badge";
       b.textContent = `${n} message${n > 1 ? "s" : ""}`;
       b.title = "open the conversation on this card";
       b.dataset.badgeCard = String(i);
-      h2.appendChild(b);
+      meta.appendChild(b);
     }
     counts.elements.forEach((count, k) => {
       const sep = k.indexOf(":");
@@ -1056,7 +1076,7 @@ function listen(): void {
 
 // --- wire up ---
 
-document.querySelectorAll<HTMLButtonElement>("#dial .dial-pos").forEach((btn) => {
+document.querySelectorAll<HTMLButtonElement>(".dial-pos").forEach((btn) => {
   btn.addEventListener("click", () => setDial(btn.dataset.level as DialLevel));
 });
 // The help: a popover over the canvas — ? or the button up top; esc, the
@@ -1128,10 +1148,11 @@ threadList.addEventListener("click", (e) => {
   const th = threads().find((x) => x.key === section.dataset.key);
   const rm = t.closest<HTMLElement>("[data-draft]");
   if (rm) { removeDraft(Number(rm.dataset.draft)); return; }
-  if (t.closest(".tchip")) { if (th) goToThread(th); return; }
-  if (t.closest(".tlines")) { if (th && th.ref) goToThread(th); return; }
+  if (t.closest(".tchip")) { if (th) { leaveSheet(); goToThread(th); } return; }
+  if (t.closest(".tlines")) { if (th && th.ref) { leaveSheet(); goToThread(th); } return; }
   const mref = t.closest<HTMLElement>(".mref");
   if (mref && section.dataset.card !== undefined && th) {
+    leaveSheet();
     void openReplyRef(Number(section.dataset.card), Number(mref.dataset.round), Number(mref.dataset.comment), Number(mref.dataset.ref), th.target, th.key);
     return;
   }
@@ -1139,7 +1160,7 @@ threadList.addEventListener("click", (e) => {
   const cardEl = cardOfThreadEl(t);
   if (link && cardEl) {
     const id = link.getAttribute("data-link-anchor");
-    if (id) { setActive(Number(cardEl.dataset.i)); host.select(cardEl, id, true); }
+    if (id) { leaveSheet(); setActive(Number(cardEl.dataset.i)); host.select(cardEl, id, true); }
     return;
   }
   focusThread(section.dataset.key ?? null);
@@ -1161,6 +1182,10 @@ threadList.addEventListener("mouseout", (e) => lightFromPanel(e.target, false));
 // and the watcher makes that card active.
 $("#prev").addEventListener("click", () => setActive(active - 1));
 $("#next").addEventListener("click", () => setActive(active + 1));
+$("#dock-prev").addEventListener("click", () => setActive(active - 1));
+$("#dock-next").addEventListener("click", () => setActive(active + 1));
+$("#dock-chat").addEventListener("click", () => setChatOpen(!chatOpen));
+$("#scrim").addEventListener("click", () => setChatOpen(false));
 $("#fs-prev").addEventListener("click", () => setActive(active - 1));
 $("#fs-next").addEventListener("click", () => setActive(active + 1));
 $("#fs-close").addEventListener("click", () => setFullscreen(false));
@@ -1227,6 +1252,7 @@ document.addEventListener("keydown", (e) => {
   if (key === "f") setFullscreen(!fsOn);
   if (key === "?") toggleHelp();
   if (key === "s") void submit();
+  if (key === "Escape" && compact() && chatOpen) { setChatOpen(false); return; }
   if (key === "Escape") {
     const act = escAction({ help: !help.hidden, lines: drawerLines !== null, drawer: !$("#drawer").hidden, fullscreen: fsOn, selection: hostSelection !== null });
     if (act === "help") toggleHelp(false);
@@ -1277,6 +1303,9 @@ $("#strip").addEventListener("click", (e) => {
   }
 });
 const host = wireVisualHost($("#strip"), hostWiring);
+
+if (compact()) setChatOpen(false);
+compactQuery.addEventListener("change", () => { $("#scrim").hidden = !(chatOpen && compact()); });
 
 void loadPlate();
 listen();

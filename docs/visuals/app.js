@@ -1,4 +1,23 @@
 "use strict";
+// The reader's icons: one stroke family (24-unit grid, 1.75 stroke, round
+// caps), inlined as SVG strings so buttons carry drawn glyphs instead of
+// unicode stand-ins. Colour follows the button's text (currentColor).
+const ICON_PATHS = {
+    chevronLeft: "M15 5l-7 7 7 7",
+    chevronRight: "M9 5l7 7-7 7",
+    chevronDown: "M6 9l6 6 6-6",
+    close: "M6 6l12 12M18 6L6 18",
+    expand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
+    chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+    list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+    flip: "M4 8h14l-3.5-3.5M20 16H6l3.5 3.5",
+    plus: "M12 5v14M5 12h14",
+    minus: "M5 12h14",
+};
+// icon: the markup for one icon, decorative (the button names the action).
+function icon(name, size = 18) {
+    return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name]}"/></svg>`;
+}
 // Per-language syntax highlighting: the seam between the served file path
 // and the vendored highlight.js bundle. Pure and DOM-free so the node test
 // build exercises it against the real grammars. The path decides the
@@ -1248,24 +1267,32 @@ function renderMapVisual(v, ctx) {
     // The body: the SVG and, bottom-right, the − n× + controls.
     const wrap = document.createElement("div");
     wrap.className = "vis-map-body";
+    // the picture's proportions: a phone sizes the slot to them instead of
+    // floating a wide map in a tall box
+    wrap.style.setProperty("--ar", `${bounds.w} / ${bounds.h}`);
     // in a slot the body fills it; where nothing sizes it (a compare pane)
     // the picture's own aspect gives it its height, as the bare SVG did
     wrap.style.aspectRatio = `${bounds.w} / ${bounds.h}`;
     wrap.appendChild(svg);
     const ctrl = document.createElement("div");
     ctrl.className = "map-zoom";
-    const mkBtn = (cls, text, title) => {
+    const mkBtn = (cls, text, title, glyph) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = cls;
-        b.textContent = text;
+        if (glyph) {
+            b.innerHTML = icon(glyph, 15);
+            b.ariaLabel = title;
+        }
+        else
+            b.textContent = text;
         b.title = title;
         ctrl.appendChild(b);
         return b;
     };
-    const zout = mkBtn("zout", "−", "zoom out (−)");
+    const zout = mkBtn("zout", "−", "zoom out (−)", "minus");
     const zfit = mkBtn("zfit", zoomLabel(1), "fit (0)");
-    const zin = mkBtn("zin", "+", "zoom in (+)");
+    const zin = mkBtn("zin", "+", "zoom in (+)", "plus");
     wrap.appendChild(ctrl);
     // Zoom and pan: the pure model, applied as the view group's transform.
     const content = { w: bounds.w, h: bounds.h };
@@ -1513,16 +1540,32 @@ function renderSequenceVisual(v, ctx) {
         stepsG.appendChild(g);
     });
     svg.appendChild(stepsG);
-    // step control: ▸ advances, ◂ goes back, clicking a step jumps to it.
-    // Stepping walks the drawn subset only.
+    // step control: an HTML bar under the picture — back, the count and the
+    // current step's label, forward — sized for a finger at any zoom; clicking
+    // a step jumps to it. Stepping walks the drawn subset only.
     let shown = 0;
     const total = drawn.length;
-    const ctrl = svgEl("g", { class: "seq-ctrl", transform: `translate(${l.w - 92} ${l.h - 14})` });
-    const back = svgEl("text", { x: 0, y: 0, class: "btn", role: "button" }, "◂");
-    const fwd = svgEl("text", { x: 18, y: 0, class: "btn", role: "button" }, "▸");
-    const counter = svgEl("text", { x: 40, y: 0, class: "count" }, "");
-    ctrl.append(back, fwd, counter);
-    svg.appendChild(ctrl);
+    const wrap = document.createElement("div");
+    wrap.className = "vis-seq-body";
+    wrap.appendChild(svg);
+    const ctrl = document.createElement("div");
+    ctrl.className = "seq-ctrl";
+    const mkBtn = (cls, label, name) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.title = b.ariaLabel = label;
+        b.innerHTML = icon(name, 16);
+        return b;
+    };
+    const back = mkBtn("seq-back", "previous step (shift+space)", "chevronLeft");
+    const fwd = mkBtn("seq-fwd", "next step (space)", "chevronRight");
+    const counter = document.createElement("span");
+    counter.className = "count";
+    const now = document.createElement("span");
+    now.className = "now";
+    ctrl.append(back, counter, fwd, now);
+    wrap.appendChild(ctrl);
     const apply = () => {
         stepsG.querySelectorAll(".step").forEach((g) => {
             const pos = posOf.get(Number(g.getAttribute("data-step"))) ?? -1;
@@ -1530,8 +1573,12 @@ function renderSequenceVisual(v, ctx) {
             g.classList.toggle("cur", pos === shown - 1);
         });
         counter.textContent = `${shown}/${total}`;
+        const cur = shown > 0 ? v.steps[drawn[shown - 1]] : undefined;
+        now.textContent = cur ? cur.label : total ? "step through the calls" : "";
+        back.disabled = shown <= 0;
+        fwd.disabled = shown >= total;
     };
-    // every reveal — a click, space, the ▸ ◂ controls — names the current
+    // every reveal — a click, space, the step buttons — names the current
     // step to the host, which selects it and opens its code
     const announce = () => {
         svg.dispatchEvent(new CustomEvent("seqstep", { bubbles: true, detail: { id: seqCurrentId(shown, drawn, v.steps) } }));
@@ -1551,11 +1598,11 @@ function renderSequenceVisual(v, ctx) {
         apply();
         announce();
     });
-    svg.addEventListener("stepvisual", (e) => {
+    wrap.addEventListener("stepvisual", (e) => {
         step(e.detail.delta);
     });
     apply();
-    return svg;
+    return wrap;
 }
 visualRenderers.sequence = renderSequenceVisual;
 // timeline — lanes on one shared clock, a scrubber, precomputed what-if
@@ -1878,7 +1925,7 @@ function renderCompareVisual(v, ctx) {
     const flip = document.createElement("button");
     flip.type = "button";
     flip.className = "cmp-flip";
-    flip.textContent = "⇄ flip";
+    flip.innerHTML = `${icon("flip", 15)}<span>flip</span>`;
     const order = ["after", "before", null];
     let i = -1;
     flip.addEventListener("click", (e) => {
@@ -2429,6 +2476,10 @@ let drawerTarget = null; // a reply ref's drawer belongs to its thread's target
 let drawerLines = null;
 let drawerQuery = null; // what the drawer shows; re-opening the same code keeps the selection
 const read = new Set(); // cards visited, for the rail only
+// compact: a phone-sized window — one column, the dock at the bottom, the
+// chat a sheet over the plate rather than a column beside it.
+const compactQuery = matchMedia("(max-width: 720px)");
+const compact = () => compactQuery.matches;
 let knownCards = 0; // cards already on screen, for the arrival animation
 let painted = false; // first paint done — later cards are arrivals, animated
 let fsOn = false; // fullscreen: the active card covers the window
@@ -2493,16 +2544,15 @@ function buildNibbleCard(nb, i) {
     tpl.innerHTML = `<article class="nibble${i === active ? " active" : ""}${fsOn && i === active ? " fs" : ""}" data-i="${i}">
     <div class="nbody">
       <div class="visual">
-        <div class="vhead"><span class="kind">${esc(vs.kind)}</span></div>
         ${expandButton()}
         <span class="soon">${esc(vs.detail)} — this build has no ${esc(vs.kind)} renderer</span>
         ${vs.anchors.length ? `<div class="anchors">${vs.anchors.map((a) => `<span class="anchor">${esc(a)}</span>`).join("")}</div>` : ""}
       </div>
       <aside class="nside">
-        <h2>nibble ${nb.n}</h2>
-        <p class="ntitle">${proseToHtml(nb.title, drawn)}</p>
+        <div class="ntop"><span class="nno" title="nibble ${nb.n}">${nb.n}</span><h2 class="ntitle"><span class="vh">nibble ${nb.n}: </span>${proseToHtml(nb.title, drawn)}</h2></div>
         ${desc !== null ? `<p class="desc">${proseToHtml(desc, drawn)}</p>` : ""}
         ${nb.because ? `<p class="because">over budget because: ${esc(nb.because)}</p>` : ""}
+        <div class="nmeta"><span class="nkind">${esc(vs.kind)}</span></div>
       </aside>
     </div>
   </article>`;
@@ -2510,7 +2560,7 @@ function buildNibbleCard(nb, i) {
 }
 // expandButton: ⤢ on a visual — fullscreen (f)
 function expandButton() {
-    return `<button type="button" class="expand" title="fullscreen (f)" aria-label="fullscreen">⤢</button>`;
+    return `<button type="button" class="expand" title="fullscreen (f)" aria-label="fullscreen">${icon("expand", 16)}</button>`;
 }
 function buildLedgerCard(ledger, i) {
     const card = document.createElement("article");
@@ -2527,10 +2577,10 @@ function buildLedgerCard(ledger, i) {
     nbody.appendChild(slot);
     const side = document.createElement("aside");
     side.className = "nside";
-    side.innerHTML = `<h2>not-shown ledger</h2>
-    <p class="ntitle">${ledger.hunks.length === 0
+    side.innerHTML = `<div class="ntop"><span class="nno" title="not-shown ledger">${icon("list", 16)}</span><h2 class="ntitle"><span class="vh">not-shown ledger: </span>${ledger.hunks.length === 0
         ? "Every hunk of the diff was shown."
-        : "What this walkthrough never showed — the rest of the diff, open to comments."}</p>`;
+        : "What this walkthrough never showed — the rest of the diff, open to comments."}</h2></div>
+    <div class="nmeta"><span class="nkind">not-shown ledger</span></div>`;
     nbody.appendChild(side);
     card.appendChild(nbody);
     return card;
@@ -2661,7 +2711,7 @@ function setDial(level) {
     if (level === dialLevel)
         return;
     dialLevel = level;
-    document.querySelectorAll("#dial .dial-pos").forEach((b) => {
+    document.querySelectorAll(".dial-pos").forEach((b) => {
         b.classList.toggle("on", b.dataset.level === level);
     });
     render(); // redraw in place: layout is computed from the full document
@@ -2845,7 +2895,10 @@ function rail() {
         const b = el.children[i];
         b.className = seg.state;
         b.title = b.ariaLabel = seg.title;
-        b.textContent = seg.label;
+        if (isLedgerCard(i))
+            b.innerHTML = icon("list", 14);
+        else
+            b.textContent = seg.label;
         if (seg.badge) {
             const badge = document.createElement("span");
             badge.className = "rail-badge";
@@ -2855,6 +2908,9 @@ function rail() {
     });
     $("#prev").disabled = active <= 0;
     $("#next").disabled = active >= want - 1;
+    $("#dock-prev").disabled = active <= 0;
+    $("#dock-next").disabled = active >= want - 1;
+    $("#dock-count").textContent = want ? `${Math.min(active, want - 1) + 1} / ${want}` : "";
 }
 // --- fullscreen: the active card over the whole window ---
 // The card itself leaves the strip's flow and covers the window: nothing is
@@ -2895,6 +2951,9 @@ function attachDrawer() {
     if (card)
         card.appendChild(d);
     d.hidden = false;
+    // on a phone the drawer is the card's last section: bring it into view
+    if (compact())
+        requestAnimationFrame(() => d.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 }
 // closeDrawer re-homes the drawer to the body: a strip rebuild or a card
 // change must never destroy the one drawer element.
@@ -3095,14 +3154,24 @@ function threads() {
 }
 // setChatOpen: open is a full-height column, closed a slim rail. The canvas
 // takes the width either way; the camera recentres once the panel settles.
+// On a phone the chat is a sheet: open covers the plate under a scrim, and
+// the keyboard stays down until the reader taps into the composer.
 function setChatOpen(open) {
     if (open === chatOpen)
         return;
     chatOpen = open;
     $("#chat").classList.toggle("collapsed", !open);
+    $("#scrim").hidden = !(open && compact());
+    $("#dock-chat").setAttribute("aria-expanded", String(open));
     renderChat();
-    if (open)
+    if (open && !compact())
         $("#composer-text").focus();
+}
+// leaveSheet: on a phone, a jump from the chat to the plate closes the sheet
+// so the reader sees where they landed.
+function leaveSheet() {
+    if (compact())
+        setChatOpen(false);
 }
 // focusComposer: `c` opens the chat if needed and puts the cursor in it.
 function focusComposer() {
@@ -3218,12 +3287,12 @@ function renderChat() {
     send.title = turn.locked ? turn.text : "send this message and every draft; the agent wakes (⌘⏎)";
     // the header: the count and a live marker while the agent is answering
     const total = ths.reduce((n, t) => n + t.messages.length, 0);
-    for (const id of ["#chat-count", "#rail-count"]) {
+    for (const id of ["#chat-count", "#rail-count", "#dock-count-chat"]) {
         const count = $(id);
         count.hidden = total === 0;
         count.textContent = String(total);
     }
-    for (const id of ["#chat-live", "#rail-live"])
+    for (const id of ["#chat-live", "#rail-live", "#dock-live"])
         $(id).hidden = plate.thread.turn !== "agent";
     const list = $("#threads");
     const scroll = list.scrollTop;
@@ -3248,7 +3317,7 @@ function renderChat() {
         const head = `<header><button type="button" class="tchip mono" title="go to it on the plate">${esc(th.target || "plate")}</button>${lines}</header>`;
         const msgs = th.messages.map((m) => {
             if (m.from === "draft") {
-                return `<div class="msg draft"><span class="who">you · unsent</span><p>${esc(m.text)}</p><button type="button" class="rm" data-draft="${m.draftKey}" title="remove this draft">×</button></div>`;
+                return `<div class="msg draft"><span class="who">you · unsent</span><p>${esc(m.text)}</p><button type="button" class="rm" data-draft="${m.draftKey}" title="remove this draft" aria-label="remove this draft">${icon("close", 14)}</button></div>`;
             }
             if (m.from === "reader") {
                 return `<div class="msg reader"><span class="who">you</span><p>${esc(m.text)}</p></div>`;
@@ -3282,15 +3351,15 @@ function applyBadges(ths) {
     strip.querySelectorAll(".nibble").forEach((card) => {
         const i = Number(card.dataset.i);
         const n = counts.cards.get(i) ?? 0;
-        const h2 = card.querySelector(".nside h2");
-        if (h2 && n) {
+        const meta = card.querySelector(".nside .nmeta");
+        if (meta && n) {
             const b = document.createElement("button");
             b.type = "button";
             b.className = "msg-badge card-badge";
             b.textContent = `${n} message${n > 1 ? "s" : ""}`;
             b.title = "open the conversation on this card";
             b.dataset.badgeCard = String(i);
-            h2.appendChild(b);
+            meta.appendChild(b);
         }
         counts.elements.forEach((count, k) => {
             const sep = k.indexOf(":");
@@ -3469,7 +3538,7 @@ function listen() {
     });
 }
 // --- wire up ---
-document.querySelectorAll("#dial .dial-pos").forEach((btn) => {
+document.querySelectorAll(".dial-pos").forEach((btn) => {
     btn.addEventListener("click", () => setDial(btn.dataset.level));
 });
 // The help: a popover over the canvas — ? or the button up top; esc, the
@@ -3554,17 +3623,22 @@ threadList.addEventListener("click", (e) => {
         return;
     }
     if (t.closest(".tchip")) {
-        if (th)
+        if (th) {
+            leaveSheet();
             goToThread(th);
+        }
         return;
     }
     if (t.closest(".tlines")) {
-        if (th && th.ref)
+        if (th && th.ref) {
+            leaveSheet();
             goToThread(th);
+        }
         return;
     }
     const mref = t.closest(".mref");
     if (mref && section.dataset.card !== undefined && th) {
+        leaveSheet();
         void openReplyRef(Number(section.dataset.card), Number(mref.dataset.round), Number(mref.dataset.comment), Number(mref.dataset.ref), th.target, th.key);
         return;
     }
@@ -3573,6 +3647,7 @@ threadList.addEventListener("click", (e) => {
     if (link && cardEl) {
         const id = link.getAttribute("data-link-anchor");
         if (id) {
+            leaveSheet();
             setActive(Number(cardEl.dataset.i));
             host.select(cardEl, id, true);
         }
@@ -3599,6 +3674,10 @@ threadList.addEventListener("mouseout", (e) => lightFromPanel(e.target, false));
 // and the watcher makes that card active.
 $("#prev").addEventListener("click", () => setActive(active - 1));
 $("#next").addEventListener("click", () => setActive(active + 1));
+$("#dock-prev").addEventListener("click", () => setActive(active - 1));
+$("#dock-next").addEventListener("click", () => setActive(active + 1));
+$("#dock-chat").addEventListener("click", () => setChatOpen(!chatOpen));
+$("#scrim").addEventListener("click", () => setChatOpen(false));
 $("#fs-prev").addEventListener("click", () => setActive(active - 1));
 $("#fs-next").addEventListener("click", () => setActive(active + 1));
 $("#fs-close").addEventListener("click", () => setFullscreen(false));
@@ -3679,6 +3758,10 @@ document.addEventListener("keydown", (e) => {
         toggleHelp();
     if (key === "s")
         void submit();
+    if (key === "Escape" && compact() && chatOpen) {
+        setChatOpen(false);
+        return;
+    }
     if (key === "Escape") {
         const act = escAction({ help: !help.hidden, lines: drawerLines !== null, drawer: !$("#drawer").hidden, fullscreen: fsOn, selection: hostSelection !== null });
         if (act === "help")
@@ -3738,5 +3821,8 @@ $("#strip").addEventListener("click", (e) => {
     }
 });
 const host = wireVisualHost($("#strip"), hostWiring);
+if (compact())
+    setChatOpen(false);
+compactQuery.addEventListener("change", () => { $("#scrim").hidden = !(chatOpen && compact()); });
 void loadPlate();
 listen();
