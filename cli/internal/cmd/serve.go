@@ -407,7 +407,7 @@ func printRound(ctx Ctx, jsonOut bool, plateDir string, p *protocol.Plate, r *pr
 			}
 			return out
 		}
-		out.Lines = rangeLines(ar, content, 0)
+		out.Lines, _ = rangeLines(ar, content, 0, false)
 		return out
 	}
 	if jsonOut {

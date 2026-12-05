@@ -27,6 +27,7 @@
     "../src/live.ts",
     "../src/chat.ts",
     "../src/shell.ts",
+    "../src/drawer.ts",
     "fixtures/crowded-tiered.ts",
     "fixtures/ringed-cross.ts",
     "host.test.ts",
@@ -45,6 +46,7 @@
     "proselink.test.ts",
     "types.test.ts",
     "shell.test.ts",
+    "drawer.test.ts",
     "run.ts"
   ]
 }

@@ -114,11 +114,11 @@ for r in d["thread"]["rounds"]:
             print("reply", r["n"], i, j)
 EOF
   if [ "$kind" = n ]; then
-    curl -s "http://$ADDR/api/code?n=$a&ref=$b" >"$OUT/data/code-$a-$b.json"
+    curl -s "http://$ADDR/api/code?n=$a&ref=$b&whole=1" >"$OUT/data/code-$a-$b.json"
   elif [ "$kind" = comment ]; then
-    curl -s "http://$ADDR/api/code?comment=$a" >"$OUT/data/comment-$a.json"
+    curl -s "http://$ADDR/api/code?comment=$a&whole=1" >"$OUT/data/comment-$a.json"
   else
-    curl -s "http://$ADDR/api/code?round=$a&comment=$b&ref=$c" >"$OUT/data/reply-$a-$b-$c.json"
+    curl -s "http://$ADDR/api/code?round=$a&comment=$b&ref=$c&whole=1" >"$OUT/data/reply-$a-$b-$c.json"
   fi
 done
 kill "$SERVE" 2>/dev/null || true

@@ -12,6 +12,15 @@
   const DATA = window.NIBBLE_DEMO_DATA || {};
   let sent = null; // the round sent from this tab, if any
 
+  // Code snapshots hold the whole file (make.sh fetches them with whole=1);
+  // without whole=1 the server answers with the context window alone, so
+  // the shim slices the snapshot to `shown` — the compare pane's excerpt.
+  const code = (d, whole) => {
+    if (whole || !d.shown) return json(d);
+    const inShown = (no) => d.shown.some(([lo, hi]) => no >= lo && no <= hi);
+    return json(Object.assign({}, d, { lines: d.lines.filter((l) => inShown(l.no)) }));
+  };
+
   const json = (obj, status) => Promise.resolve(new Response(
     JSON.stringify(obj),
     { status: status || 200, headers: { "Content-Type": "application/json" } },
@@ -43,22 +52,23 @@
       }
       return json(d);
     }
+    const whole = /[?&]whole=1(&|$)/.test(u);
     let m = u.match(/^api\/code\?n=(\d+)&ref=(\d+)/);
     if (m) {
       const d = DATA[`code-${m[1]}-${m[2]}`];
-      if (d) return json(d);
+      if (d) return code(d, whole);
       return json({ error: { code: "code.missing", message: "no snapshot for this ref" } }, 404);
     }
-    m = u.match(/^api\/code\?comment=(\d+\.\d+)$/);
+    m = u.match(/^api\/code\?comment=(\d+\.\d+)(&|$)/);
     if (m) {
       const d = DATA[`comment-${m[1]}`];
-      if (d) return json(d);
+      if (d) return code(d, whole);
       return json({ error: { code: "code.missing", message: "no snapshot for this comment's lines" } }, 404);
     }
     m = u.match(/^api\/code\?round=(\d+)&comment=(\d+)&ref=(\d+)/);
     if (m) {
       const d = DATA[`reply-${m[1]}-${m[2]}-${m[3]}`];
-      if (d) return json(d);
+      if (d) return code(d, whole);
       return json({ error: { code: "code.missing", message: "no snapshot for this reply ref" } }, 404);
     }
     if (u.startsWith("api/review")) {

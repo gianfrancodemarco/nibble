@@ -26,6 +26,7 @@
     "src/live.ts",
     "src/chat.ts",
     "src/shell.ts",
+    "src/drawer.ts",
     "src/app.ts"
   ]
 }

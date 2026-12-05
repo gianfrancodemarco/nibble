@@ -2441,6 +2441,72 @@ function zoomKeyDelta(key) {
         return 0;
     return null;
 }
+// The code drawer's fold model: the drawer holds a whole file but shows
+// only its open ranges — at first the context window the server reports
+// (`shown`) — and folds the rest into rows that name how many lines they
+// hide. Pure: app.ts renders the rows this returns.
+// UNFOLD_STEP: how many lines a plain activation of a fold row opens at
+// each end it unfolds from.
+const UNFOLD_STEP = 40;
+// mergeRanges: sorted by start, overlapping or adjacent ranges joined.
+function mergeRanges(open) {
+    const out = [];
+    for (const r of [...open].sort((a, b) => a.start - b.start)) {
+        const last = out[out.length - 1];
+        if (last && r.start <= last.end + 1)
+            last.end = Math.max(last.end, r.end);
+        else
+            out.push({ start: r.start, end: r.end });
+    }
+    return out;
+}
+// drawerRows: the rows of a file of `total` lines with `open` ranges — a
+// fold before the first range unless it starts at line 1, one between
+// consecutive ranges, one after the last unless it ends the file, and a
+// line row for every open line.
+function drawerRows(total, open) {
+    if (total <= 0)
+        return [];
+    const ranges = mergeRanges(open)
+        .map((r) => ({ start: Math.max(1, r.start), end: Math.min(total, r.end) }))
+        .filter((r) => r.start <= r.end);
+    const rows = [];
+    let next = 1; // the first line not yet drawn or folded
+    ranges.forEach((r, i) => {
+        if (r.start > next)
+            rows.push({ kind: "fold", from: next, to: r.start - 1, where: i === 0 ? "above" : "between" });
+        for (let no = r.start; no <= r.end; no++)
+            rows.push({ kind: "line", no });
+        next = r.end + 1;
+    });
+    if (ranges.length && next <= total)
+        rows.push({ kind: "fold", from: next, to: total, where: "below" });
+    return rows;
+}
+// unfold: the open ranges after activating a fold. With shift the whole
+// fold opens; otherwise `above` opens the step of lines nearest the code
+// under it, `below` the step nearest the code over it, and `between` a step
+// at each end — or the whole stretch when two steps would cover it.
+function unfold(open, fold, shift) {
+    const hidden = fold.to - fold.from + 1;
+    const add = [];
+    if (shift || hidden <= (fold.where === "between" ? 2 * UNFOLD_STEP : UNFOLD_STEP)) {
+        add.push({ start: fold.from, end: fold.to });
+    }
+    else {
+        if (fold.where !== "above")
+            add.push({ start: fold.from, end: fold.from + UNFOLD_STEP - 1 });
+        if (fold.where !== "below")
+            add.push({ start: fold.to - UNFOLD_STEP + 1, end: fold.to });
+    }
+    return mergeRanges([...open, ...add]);
+}
+// foldText: what a fold row reads — `⋯ 36 lines above`, `⋯ 57 lines`.
+function foldText(fold) {
+    const n = fold.to - fold.from + 1;
+    const where = fold.where === "between" ? "" : ` ${fold.where}`;
+    return `⋯ ${n} line${n === 1 ? "" : "s"}${where}`;
+}
 // nibble reader shell — pure presentation over the Go server's JSON API.
 // Protocol logic (refs, trust, validation) never happens here: the server
 // hands us computed trust and resolved code. Hand-written types below cover
@@ -2475,6 +2541,9 @@ let drawerAt = null;
 let drawerTarget = null; // a reply ref's drawer belongs to its thread's target
 let drawerLines = null;
 let drawerQuery = null; // what the drawer shows; re-opening the same code keeps the selection
+// drawerFile: the whole file the drawer holds and the ranges of it unfolded;
+// re-opening the same code keeps them, as it keeps the selection
+let drawerFile = null;
 const read = new Set(); // cards visited, for the rail only
 // compact: a phone-sized window — one column, the dock at the bottom, the
 // chat a sheet over the plate rather than a column beside it.
@@ -2962,6 +3031,7 @@ function closeDrawer() {
     d.hidden = true;
     document.body.appendChild(d);
     drawerQuery = null;
+    drawerFile = null;
     resetDrawerLines(null, null);
 }
 // resetDrawerLines: new content, no selection — and the composer follows.
@@ -2996,7 +3066,7 @@ async function openCommentLines(th) {
 async function openCode(query, target) {
     let resp;
     try {
-        resp = await fetch(`api/code?${query}`);
+        resp = await fetch(`api/code?${query}&whole=1`);
     }
     catch {
         flash("⚠ the plate’s server is gone — serve has exited; re-run nibble serve and reload");
@@ -3031,25 +3101,25 @@ async function openCode(query, target) {
     else {
         note.hidden = true;
     }
-    const hl = highlightLines(c.path, c.lines.map((l) => l.text));
-    $("#drawer-code").innerHTML = c.lines
-        .map((l, i) => `<div class="ln${l.in ? " in" : ""}" data-no="${l.no}"><span class="no" role="button" tabindex="0" title="select this line to comment on it (shift-click for a range)">${l.no}</span><span>${hl[i]}</span></div>`)
-        .join("");
-    if (drawerQuery === query && !$("#drawer").hidden)
+    const again = holdDrawerFile(query, c);
+    paintDrawer();
+    if (again)
         paintDrawerLines(); // the same code again: keep the lines
     else
         resetDrawerLines(c.at, target);
     drawerQuery = query;
     attachDrawer();
     applyDrawerBadges();
+    if (!again)
+        scrollDrawerToLit();
 }
 // openLedgerDrawer shows one file's not-shown hunks, served by /api/ledger
-// from the side (worktree, base rev, range revs) the hunks live on, with the
-// hunk lines highlighted and the stretches between distant hunks elided.
+// from the side (worktree, base rev, range revs) the hunks live on: the
+// whole file, folded to the hunks' windows, the hunk lines highlighted.
 async function openLedgerDrawer(path, side) {
     let resp;
     try {
-        resp = await fetch(`api/ledger?file=${encodeURIComponent(path)}&side=${encodeURIComponent(side)}`);
+        resp = await fetch(`api/ledger?file=${encodeURIComponent(path)}&side=${encodeURIComponent(side)}&whole=1`);
     }
     catch {
         flash("⚠ the plate’s server is gone — serve has exited; re-run nibble serve and reload");
@@ -3079,37 +3149,99 @@ async function openLedgerDrawer(path, side) {
                 ? "removed code, shown as it was on the base side"
                 : "no nibble referenced the highlighted lines";
     }
-    // Highlight per contiguous segment: an elided gap starts a fresh
-    // highlighting state, so a construct cut by the elision cannot discolor
-    // what follows.
-    const parts = [];
-    let seg = [];
-    const flushSeg = () => {
-        if (seg.length === 0)
-            return;
-        const hl = highlightLines(c.path, seg.map((l) => l.text));
-        seg.forEach((l, i) => parts.push(`<div class="ln${l.in ? " in" : ""}" data-no="${l.no}"><span class="no" role="button" tabindex="0" title="select this line to comment on it (shift-click for a range)">${l.no}</span><span>${hl[i]}</span></div>`));
-        seg = [];
-    };
-    let prev = 0;
-    for (const l of c.lines) {
-        if (prev > 0 && l.no > prev + 1) {
-            flushSeg();
-            parts.push(`<div class="ln gap"><span class="no">⋯</span><span></span></div>`);
-        }
-        prev = l.no;
-        seg.push(l);
-    }
-    flushSeg();
-    $("#drawer-code").innerHTML = parts.join("");
     const query = `ledger:${path}#${side}`;
-    if (drawerQuery === query && !$("#drawer").hidden)
+    const again = holdDrawerFile(query, c);
+    paintDrawer();
+    if (again)
         paintDrawerLines();
     else
         resetDrawerLines(c.at, `ledger:${path}${side === "base" ? "#base" : ""}`);
     drawerQuery = query;
     attachDrawer();
     applyDrawerBadges();
+    if (!again)
+        scrollDrawerToLit();
+}
+// --- the whole file, folded: what the drawer holds and how it unfolds ---
+// holdDrawerFile keeps the fetched file for the drawer: re-opening the code
+// the drawer already shows keeps its unfolded ranges (and says so), any
+// other code starts folded to the server's context window.
+function holdDrawerFile(query, c) {
+    const again = drawerQuery === query && !$("#drawer").hidden && drawerFile !== null;
+    const open = again ? drawerFile.open : c.shown.map(([start, end]) => ({ start, end }));
+    drawerFile = { path: c.path, lines: new Map(c.lines.map((l) => [l.no, l])), total: c.total, open };
+    return again;
+}
+// paintDrawer renders the drawer's rows from the fold model: each run of
+// open lines highlighted as one segment — a fold starts a fresh highlighting
+// state, so a construct cut by it cannot discolor what follows — and a fold
+// row for each hidden stretch. Selection and badges are re-applied, so they
+// survive an unfold.
+function paintDrawer() {
+    const f = drawerFile;
+    const code = $("#drawer-code");
+    if (!f) {
+        code.innerHTML = "";
+        return;
+    }
+    const parts = [];
+    let run = [];
+    const flush = () => {
+        if (run.length === 0)
+            return;
+        const hl = highlightLines(f.path, run.map((l) => l.text));
+        run.forEach((l, i) => parts.push(`<div class="ln${l.in ? " in" : ""}" data-no="${l.no}"><span class="no" role="button" tabindex="0" title="select this line to comment on it (shift-click for a range)">${l.no}</span><span>${hl[i]}</span></div>`));
+        run = [];
+    };
+    for (const row of drawerRows(f.total, f.open)) {
+        if (row.kind === "line") {
+            const l = f.lines.get(row.no);
+            if (l)
+                run.push(l);
+            continue;
+        }
+        flush();
+        parts.push(`<div class="ln fold" role="button" tabindex="0" data-from="${row.from}" data-to="${row.to}" data-where="${row.where}" title="show ${Math.min(row.to - row.from + 1, UNFOLD_STEP)} more (shift: all ${row.to - row.from + 1})"><span class="no"></span><span>${foldText(row)}</span></div>`);
+    }
+    flush();
+    code.innerHTML = parts.join("");
+    paintDrawerLines();
+    applyDrawerBadges();
+}
+// unfoldRow opens a fold row (all of it with shift). Unfolding above or
+// between anchors the row right under the fold: whatever the reader was
+// looking at stays where it was on screen while lines appear over it.
+function unfoldRow(el, shift) {
+    const f = drawerFile;
+    if (!f)
+        return;
+    const fold = { from: Number(el.dataset.from), to: Number(el.dataset.to), where: el.dataset.where };
+    const code = $("#drawer-code");
+    const anchorNo = fold.where === "below" ? null : fold.to + 1;
+    const before = anchorNo === null ? 0 : code.querySelector(`.ln[data-no="${anchorNo}"]`)?.getBoundingClientRect().top ?? 0;
+    f.open = unfold(f.open, fold, shift);
+    paintDrawer();
+    if (anchorNo !== null) {
+        const after = code.querySelector(`.ln[data-no="${anchorNo}"]`)?.getBoundingClientRect().top;
+        if (after !== undefined)
+            code.scrollTop += after - before;
+    }
+    // keyboard focus stays on what is left of the fold, when anything is
+    const rest = Array.from(code.querySelectorAll(".ln.fold"))
+        .find((r) => Number(r.dataset.from) >= fold.from && Number(r.dataset.to) <= fold.to);
+    if (document.activeElement === el || el.contains(document.activeElement))
+        (rest ?? code).focus?.();
+}
+// scrollDrawerToLit: a freshly opened drawer shows its lit lines — the first
+// one a few rows under the top, so the fold and the context above stay in
+// view.
+function scrollDrawerToLit() {
+    const code = $("#drawer-code");
+    const row = code.querySelector(".ln.in") ?? code.querySelector(".ln[data-no]");
+    if (!row)
+        return;
+    const top = row.getBoundingClientRect().top - code.getBoundingClientRect().top + code.scrollTop;
+    code.scrollTop = Math.max(0, top - 3 * row.offsetHeight);
 }
 // --- the review gutter: lines selected in the drawer, threads on lines ---
 // toggleLine: the gutter's click — select, extend with shift, clear.
@@ -3119,7 +3251,7 @@ function toggleLine(no, extend) {
     onSelectionMoved();
 }
 function paintDrawerLines() {
-    document.querySelectorAll("#drawer-code .ln").forEach((row) => {
+    document.querySelectorAll("#drawer-code .ln[data-no]").forEach((row) => {
         const no = Number(row.dataset.no);
         row.classList.toggle("sel", drawerLines !== null && no >= drawerLines.start && no <= drawerLines.end);
     });
@@ -3569,6 +3701,12 @@ $("#drawer-code").addEventListener("click", (e) => {
         focusThread(badge.dataset.badgeKey ?? null);
         return;
     }
+    const fold = t?.closest?.(".ln.fold");
+    if (fold) {
+        e.preventDefault(); // a shift-click must not select text
+        unfoldRow(fold, e.shiftKey);
+        return;
+    }
     const no = t?.closest?.(".ln[data-no] .no");
     if (!no)
         return;
@@ -3578,6 +3716,12 @@ $("#drawer-code").addEventListener("click", (e) => {
 $("#drawer-code").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ")
         return;
+    const fold = e.target?.closest?.(".ln.fold");
+    if (fold) {
+        e.preventDefault();
+        unfoldRow(fold, e.shiftKey);
+        return;
+    }
     const no = e.target?.closest?.(".ln[data-no] .no");
     if (!no || e.target.closest(".gutter-badge"))
         return;
