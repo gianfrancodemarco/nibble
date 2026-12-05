@@ -609,7 +609,16 @@ kbd {
 #drawer-code .ln.sel.in { box-shadow: inset 3px 0 0 var(--sel); }
 #drawer-code .ln.sel .no { color: var(--sel); font-weight: 700; }
 #drawer-code .gutter-badge { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); margin: 0; padding: 1px 5px; font-size: 9.5px; }
-#drawer-code .ln.gap { color: var(--muted); user-select: none; }
+/* a fold row: the file's hidden lines, named by count; a click (or enter)
+   unfolds 20 nearest the code, shift unfolds them all */
+#drawer-code .ln.fold {
+  color: var(--muted); user-select: none; cursor: pointer;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  font-size: 12px; transition: background-color .15s, color .15s;
+}
+#drawer-code .ln.fold:hover, #drawer-code .ln.fold:focus-visible {
+  outline: none; color: var(--sel); background: color-mix(in srgb, var(--sel) 10%, transparent);
+}
 
 /* the ghost: where the next nibble will land while the agent writes */
 .ghost {

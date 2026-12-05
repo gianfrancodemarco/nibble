@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -393,32 +394,65 @@ func (s *apiServer) serveCode(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"ref": ar.Ref, "path": ar.Path, "at": ar.At, "trust": ar.Trust,
 		"missing": content == nil && why == "", "lines": []lineOut{},
+		"total": 0, "shown": [][2]int{},
 	}
 	if why != "" {
 		out["why"] = "code unavailable — " + why
 	}
 	if content != nil {
-		out["lines"] = rangeLines(ar, content, drawerContext)
+		out["lines"], out["shown"] = rangeLines(ar, content, drawerContext, q.Has("whole"))
+		out["total"] = len(content.Lines)
 	}
 	writeJSON(w, out)
 }
 
-// rangeLines is a resolved ref's lines with ctxN lines of context each
-// side, the range marked in-range — shown where trust resolved it (shifted
-// follows the code; stale shows the original range).
-func rangeLines(ar apiRef, content *protocol.FileContent, ctxN int) []lineOut {
+// rangeLines is a resolved ref's lines with ctxN lines of context each side
+// (every line of the file when whole), the range marked in-range — where
+// trust resolved it (shifted follows the code; stale shows the original
+// range) — and the context window it shows by default.
+func rangeLines(ar apiRef, content *protocol.FileContent, ctxN int, whole bool) ([]lineOut, [][2]int) {
 	start, end := ar.Start, ar.End
 	if ar.Trust.Level == string(protocol.TrustShifted) {
 		start += ar.Trust.Shift
 		end += ar.Trust.Shift
 	}
-	lo := max(1, start-ctxN)
-	hi := min(len(content.Lines), end+ctxN)
-	lines := make([]lineOut, 0, max(0, hi-lo+1))
-	for i := lo; i <= hi; i++ {
-		lines = append(lines, lineOut{
-			No: i, Text: content.Lines[i-1], In: i >= start && i <= end,
-		})
+	shown := codeWindows([][2]int{{start, end}}, len(content.Lines), ctxN)
+	in := func(n int) bool { return n >= start && n <= end }
+	return windowLines(content, shown, whole, in), shown
+}
+
+// codeWindows is the context window around ranges in a file of total lines:
+// each range widened by ctxN lines each side and clamped to the file,
+// merged where windows overlap or touch, in file order.
+func codeWindows(ranges [][2]int, total, ctxN int) [][2]int {
+	rs := slices.Clone(ranges)
+	slices.SortFunc(rs, func(a, b [2]int) int { return a[0] - b[0] })
+	out := [][2]int{}
+	for _, r := range rs {
+		lo, hi := max(1, r[0]-ctxN), min(total, r[1]+ctxN)
+		if lo > hi {
+			continue
+		}
+		if n := len(out); n > 0 && lo <= out[n-1][1]+1 {
+			out[n-1][1] = max(out[n-1][1], hi)
+			continue
+		}
+		out = append(out, [2]int{lo, hi})
+	}
+	return out
+}
+
+// windowLines is the file's lines inside the windows — or all of them when
+// whole — each marked in-range by in.
+func windowLines(content *protocol.FileContent, windows [][2]int, whole bool, in func(int) bool) []lineOut {
+	if whole {
+		windows = [][2]int{{1, len(content.Lines)}}
+	}
+	lines := []lineOut{}
+	for _, wd := range windows {
+		for n := wd[0]; n <= wd[1]; n++ {
+			lines = append(lines, lineOut{No: n, Text: content.Lines[n-1], In: in(n)})
+		}
 	}
 	return lines
 }
@@ -485,6 +519,7 @@ func (s *apiServer) serveLedger(w http.ResponseWriter, r *http.Request) {
 		"path": path, "side": side, "hunks": len(hunks),
 		"at":      refAt(ledgerHunkRef(p.Header, hunks[0])),
 		"missing": false, "lines": []lineOut{},
+		"total": 0, "shown": [][2]int{},
 	}
 	if hunks[0].Binary {
 		out["why"] = "binary file — no lines to show"
@@ -507,9 +542,9 @@ func (s *apiServer) serveLedger(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, out)
 		return
 	}
-	// One segment of ±drawerContext per hunk, merged where they meet; a line
+	// One window of ±drawerContext per hunk, merged where they meet; a line
 	// is in-range when an uncovered hunk holds it — covered hunks show as
-	// plain context. Hunks arrive in diff order.
+	// plain context.
 	in := func(n int) bool {
 		for _, h := range hunks {
 			if !h.Covered && n >= h.Start && n <= h.End {
@@ -518,17 +553,14 @@ func (s *apiServer) serveLedger(w http.ResponseWriter, r *http.Request) {
 		}
 		return false
 	}
-	var lines []lineOut
-	last := 0
-	for _, h := range hunks {
-		lo := max(max(1, h.Start-drawerContext), last+1)
-		hi := min(len(content.Lines), h.End+drawerContext)
-		for n := lo; n <= hi; n++ {
-			lines = append(lines, lineOut{No: n, Text: content.Lines[n-1], In: in(n)})
-		}
-		last = max(last, hi)
+	ranges := make([][2]int, len(hunks))
+	for i, h := range hunks {
+		ranges[i] = [2]int{h.Start, h.End}
 	}
-	out["lines"] = lines
+	shown := codeWindows(ranges, len(content.Lines), drawerContext)
+	out["lines"] = windowLines(content, shown, r.URL.Query().Has("whole"), in)
+	out["shown"] = shown
+	out["total"] = len(content.Lines)
 	writeJSON(w, out)
 }
 
