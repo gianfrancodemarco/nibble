@@ -1,0 +1,34 @@
+{
+  "kind": "timeline",
+  "title": "one clock vs per-key jitter",
+  "lanes": [
+    {
+      "id": "cache",
+      "label": "price cache"
+    },
+    {
+      "id": "db",
+      "label": "postgres"
+    }
+  ],
+  "events": [
+    {
+      "id": "warm",
+      "lane": "cache",
+      "at": 0,
+      "label": "41 keys written in the same second"
+    },
+    {
+      "id": "clock",
+      "lane": "cache",
+      "at": 3600,
+      "label": "one TTL clock: all expire at 3600 s"
+    },
+    {
+      "id": "spread",
+      "lane": "db",
+      "at": 3900,
+      "label": "with jitter: expiries spread to 3900 s"
+    }
+  ]
+}

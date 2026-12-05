@@ -79,6 +79,7 @@ func RunAdd(ctx Ctx, args []string) int {
 	descStandard := fs.String("description-standard", "", "standard-level description (markdown, ≤250 words)")
 	visualPath := fs.String("visual", "", "visual JSON file (required)")
 	because := fs.String("because", "", "reason for exceeding a budget")
+	answers := fs.String("answers", "", "comment id (e.g. 2.1) this answer card answers; sealed plates only")
 	jsonOut := fs.Bool("json", false, "machine output")
 	var refs stringSlice
 	fs.Var(&refs, "ref", "code reference (repeatable)")
@@ -105,8 +106,18 @@ func RunAdd(ctx Ctx, args []string) int {
 	if err != nil {
 		return fail(ctx, *jsonOut, err)
 	}
-	if !plate.Open {
-		return fail(ctx, *jsonOut, errf("plate.sealed", "%s is sealed: a sealed plate takes no more nibbles", plateDir))
+	// A walkthrough nibble needs an open plate; an answer card a sealed one,
+	// and a comment of its thread to answer.
+	if *answers == "" && !plate.Open {
+		return fail(ctx, *jsonOut, errf("plate.sealed", "%s is sealed: its walkthrough takes no more nibbles — to answer a review comment with a new card, add it with --answers <comment-id>", plateDir))
+	}
+	if *answers != "" {
+		if plate.Open {
+			return fail(ctx, *jsonOut, errf(protocol.CodeNibbleAnswers, "%s is still open: add the nibble to the walkthrough without --answers, or seal the plate first (nibble done) — answer cards follow a sealed walkthrough", plateDir))
+		}
+		if !plate.HasComment(*answers) {
+			return fail(ctx, *jsonOut, errf(protocol.CodeNibbleAnswers, "--answers %q names no comment of the thread: use a comment id like 2.1 (round 2, comment 1), as nibble serve prints it", *answers))
+		}
 	}
 
 	visualRaw, err := os.ReadFile(*visualPath)
@@ -172,7 +183,8 @@ func RunAdd(ctx Ctx, args []string) int {
 		if err := checkDescriptionBudgets(*description, *descStandard); err != nil {
 			return fail(ctx, *jsonOut, err)
 		}
-		if len(plate.Nibbles)+1 > budget {
+		// the count budget is the walkthrough's: answer cards are outside it
+		if *answers == "" && len(plate.Nibbles)+1 > budget {
 			return fail(ctx, *jsonOut, errf(CodeBudget,
 				"this would be nibble %d (budget %d for a %s plate): split into chapters, or state a reason with --because", len(plate.Nibbles)+1, budget, plate.Header.About.Kind))
 		}
@@ -203,6 +215,9 @@ func RunAdd(ctx Ctx, args []string) int {
 	if *because != "" {
 		nib["because"] = *because
 	}
+	if *answers != "" {
+		nib["answers"] = *answers
+	}
 	out, err := json.MarshalIndent(nib, "", "  ")
 	if err != nil {
 		return fail(ctx, *jsonOut, err)
@@ -211,6 +226,10 @@ func RunAdd(ctx Ctx, args []string) int {
 		return fail(ctx, *jsonOut, err)
 	}
 
+	if *answers != "" {
+		emit(ctx, *jsonOut, map[string]any{"nibble": n, "answers": *answers}, fmt.Sprintf("✓ n%d added — answer card for %s", n, *answers))
+		return 0
+	}
 	emit(ctx, *jsonOut, map[string]any{"nibble": n}, fmt.Sprintf("✓ n%d added", n))
 	return 0
 }

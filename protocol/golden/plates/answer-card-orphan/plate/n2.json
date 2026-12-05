@@ -1,0 +1,16 @@
+{
+  "title": "With jitter the **41 misses** spread over ten minutes instead of landing in one second.",
+  "answers": "9.1",
+  "visual": {
+    "kind": "timeline",
+    "title": "cache expiries with jitter",
+    "lanes": [ { "id": "cache", "label": "price cache" }, { "id": "db", "label": "postgres" } ],
+    "events": [
+      { "id": "warm", "lane": "cache", "at": "11:00:00", "label": "41 keys warmed" },
+      { "id": "first", "lane": "cache", "at": "12:00:04", "label": "first expiry" },
+      { "id": "last", "lane": "cache", "at": "12:09:51", "label": "last expiry" },
+      { "id": "load", "lane": "db", "at": "12:05:00", "label": "about 4 misses a minute" }
+    ]
+  },
+  "refs": []
+}

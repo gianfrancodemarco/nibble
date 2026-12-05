@@ -210,6 +210,7 @@ func (s *apiServer) servePlate(w http.ResponseWriter, r *http.Request) {
 		Title       string                `json:"title"`
 		Description *protocol.Description `json:"description,omitempty"`
 		Because     string                `json:"because,omitempty"`
+		Answers     string                `json:"answers,omitempty"` // the comment an answer card answers
 		Visual      json.RawMessage       `json:"visual"`
 		Refs        []apiRef              `json:"refs"`
 	}
@@ -217,7 +218,7 @@ func (s *apiServer) servePlate(w http.ResponseWriter, r *http.Request) {
 	for i, n := range p.Nibbles {
 		out := nibbleOut{
 			N: i + 1, Title: n.Title, Description: n.Description, Because: n.Because,
-			Visual: n.Visual, Refs: make([]apiRef, 0, len(n.Refs)),
+			Answers: n.Answers, Visual: n.Visual, Refs: make([]apiRef, 0, len(n.Refs)),
 		}
 		for _, nr := range n.Refs {
 			ar, _, err := s.resolveRef(nr)
@@ -247,7 +248,8 @@ func (s *apiServer) servePlate(w http.ResponseWriter, r *http.Request) {
 		"head_sha": p.Header.HeadSHA,
 		"about":    about,
 		"open":     p.Open,
-		"total":    p.Total,
+		"total":    p.Total,         // the walkthrough's count
+		"answers":  p.AnswerCards(), // answer cards after it
 		"thread":   thread,
 		"ledger":   p.Ledger,
 		"nibbles":  nibbles,

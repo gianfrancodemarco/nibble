@@ -1,0 +1,17 @@
+{
+  "kind": "sequence",
+  "title": "When the enqueue fails",
+  "actors": [
+    { "id": "client", "label": "browser" },
+    { "id": "api", "label": "upload-api" },
+    { "id": "s3", "label": "object store" },
+    { "id": "queue", "label": "resize queue" }
+  ],
+  "steps": [
+    { "id": "f1", "from": "client", "to": "api", "label": "POST /images", "kind": "call" },
+    { "id": "f2", "from": "api", "to": "s3", "label": "PUT original", "kind": "call" },
+    { "id": "f3", "from": "api", "to": "queue", "label": "enqueue {id, sizes}", "kind": "async", "alt": "queue full or down" },
+    { "id": "f4", "from": "api", "to": "s3", "label": "DELETE original", "kind": "call" },
+    { "id": "f5", "from": "api", "to": "client", "label": "503, nothing stored", "kind": "return" }
+  ]
+}

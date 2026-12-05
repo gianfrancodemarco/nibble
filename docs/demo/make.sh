@@ -85,6 +85,14 @@ for _ in $(seq 1 40); do curl -sf "http://$ADDR/api/plate" >/dev/null || break; 
   --text "One clock: these two lines set the same expiry for every key written in the same second, which is the whole problem." \
   --ref "src/cache/prices.ts:6-7 the flat ttl"
 
+# the reader asked whether it is one clock or a TTL per key (comment 2.2,
+# on n3's expiry); a picture says it better than the reply alone, so the
+# agent adds an answer card — it sits right after nibble 3 in the reader
+"$BIN" add "$PLATE" --answers 2.2 \
+  --title "One clock lines every key up; per-key **jitter** spreads the same 41 expiries over five minutes." \
+  --visual "$ROOT/docs/demo/visuals/jitter-answer.json" \
+  --ref "src/cache/prices.ts:13-14 @spread the jittered ttl"
+
 # nudge pool.ts so its ref demos a shifted badge at snapshot time
 python3 - "$WORK/shop/src/db/pool.ts" <<'EOF'
 import sys

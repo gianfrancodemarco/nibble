@@ -44,6 +44,7 @@ const (
 	CodeNibbleTitleMissing      = "nibble.title.missing"
 	CodeNibbleDescription       = "nibble.description"
 	CodeNibbleFile              = "nibble.file"
+	CodeNibbleAnswers           = "nibble.answers"
 	CodeReviewMalformed         = "review.malformed"
 	CodeReviewExists            = "review.exists"
 	CodeReviewRound             = "review.round"

@@ -16,11 +16,19 @@ nibble new   --title <t> [--description <md>] [--description-standard <md>]
              # prints its path — the only stdout line
 
 nibble add   <plate> --title <md> [--description <md>] [--description-standard <md>]
-             --visual <file.json> [--ref <ref>]... [--because <reason>] [--json]
+             --visual <file.json> [--ref <ref>]... [--because <reason>]
+             [--answers <comment-id>] [--json]
              # validates the visual and every ref against the real repo
              # (diff-ref sides resolved through git), fingerprints refs,
              # writes n<N>.json atomically; rejections are fix-its with
-             # protocol error codes and nothing gets written
+             # protocol error codes and nothing gets written.
+             # --answers adds an answer card to a sealed plate: a nibble
+             # after the walkthrough that answers a review comment, e.g.
+             #   nibble add "$PLATE" --answers 2.1 --title "The retry path" \
+             #     --visual retry.json --ref "src/retry.ts:4-9 @retry the loop"
+             # It needs a sealed plate (nibble.answers otherwise), names a
+             # comment of the thread, and does not count against the
+             # nibble budget; done and the ledger are untouched
 
 nibble done  <plate> [--check] [--json]
              # the coverage check, then the seal. On a worktree/range plate
@@ -79,7 +87,7 @@ for `app.js`):
 
 | endpoint | does |
 | --- | --- |
-| `GET /api/plate` | header + nibbles, each ref with trust (`exact` / `shifted ±N` / `stale`) computed against the code as it is now, and the thread — every comment with its reply, a comment's `ref` (the lines it is on) resolved the same way |
+| `GET /api/plate` | header + nibbles, each ref with trust (`exact` / `shifted ±N` / `stale`) computed against the code as it is now, and the thread — every comment with its reply, a comment's `ref` (the lines it is on) resolved the same way; `total` is the walkthrough's count, `answers` the answer cards after it, each card carrying the comment id it answers |
 | `GET /api/code?n=2&ref=0` | the drawer: referenced lines ±3 context from the live repo (diff sides via git), at the trust-resolved position; `?round=1&comment=1&ref=0` for a reply's ref, `?comment=1.1` for the lines a comment is on. Every drawer response (and every ref) carries `at`, the lines' address in the ref grammar (`src/a.ts`, `diff:src/a.ts@abc..def#base`), so a client names a range as `<at>:<start>-<end>` |
 | `POST /api/review` | writes the next round (`review.json`, then `review.2.json`…) atomically; a comment may carry `thread` to continue one, or `ref: {"ref": "<at>:<start>-<end>"}` to point at lines — verified against the code and fingerprinted on the way in (`400 ref.range.beyond-eof`, `400 review.ref` for an anchor), stored bare when the code is not on this machine; `409 review.exists` while the agent still owes replies |
 | `GET /api/events` | SSE: `nibble`, `sealed`, `review`, `reply` — an open reader follows a plate still being written and a thread still being answered |
@@ -118,7 +126,7 @@ and shown to the reader:
 - titles: **40 words**
 - description overview: **100 words** · description standard: **250 words**
 - replies: **150 words** (`because` is stored on the reply)
-- nibbles per plate: **7** (`code`, `worktree`) · **12** (`<base>..<head>`)
+- nibbles per plate: **7** (`code`, `worktree`) · **12** (`<base>..<head>`) — answer cards (`add --answers`) do not count
 
 Over budget without `--because "<reason>"` → `cli.budget`, with the limit and
 the override named in the message.

@@ -8,6 +8,7 @@
 interface NibbleData {
   n: number; title: string; description?: LevelledText; because?: string;
   visual: Visual; refs: Ref[];
+  answers?: string; // an answer card: the comment id it answers
 }
 interface Plate {
   title: string; description?: LevelledText; repo: string; head_sha: string;
@@ -15,6 +16,7 @@ interface Plate {
   source: { path: string; found: boolean; git: boolean };
   open: boolean; total: number; thread: ThreadData; ledger?: LedgerData | null;
   nibbles: NibbleData[];
+  answers?: number; // answer cards after the walkthrough
 }
 interface CodeLine { no: number; text: string; in: boolean; }
 // total and shown: the file's line count and the context window(s) the
@@ -69,10 +71,32 @@ let plateDescOpen = false; // the plate description unfolded from its one line
 let scrollTarget: number | null = null;
 let scrollTimer = 0;
 
-const visualOfCard = (card: number): Visual | null => plate?.nibbles[card]?.visual ?? null;
+// The strip's cards: the walkthrough, the ledger, then answer cards — a card
+// index is a nibble index only up to the ledger, so every lookup goes
+// through the order.
+// An answer card sits right after the card its comment is on, so the order
+// needs each comment's thread target; it is derived once per loaded plate.
+let orderMemo: { of: Plate; order: StripCard[]; targets: Map<string, string> } | null = null;
+const plateOrder = (): { order: StripCard[]; targets: Map<string, string> } => {
+  if (!plate) return { order: [], targets: new Map() };
+  if (orderMemo?.of !== plate) {
+    const targets = new Map<string, string>(); // comment id → its thread's target
+    for (const th of buildThreads(plate.thread, [])) {
+      for (const m of th.messages) if (m.from === "reader" && m.id) targets.set(m.id, th.target);
+    }
+    orderMemo = { of: plate, order: stripOrder(plate.nibbles, plate.ledger != null, (id) => targets.get(id)), targets };
+  }
+  return orderMemo;
+};
+const order = (): StripCard[] => plateOrder().order;
+const nibbleOfCard = (card: number): NibbleData | null => {
+  const c = order()[card];
+  return c && c.kind === "nibble" ? plate?.nibbles[c.nibble] ?? null : null;
+};
+const visualOfCard = (card: number): Visual | null => nibbleOfCard(card)?.visual ?? null;
 // cards: the nibbles plus the ledger card when the plate carries a ledger
 const cards = (): number => (plate ? cardCount(plate.nibbles.length, plate.ledger) : 0);
-const isLedgerCard = (i: number): boolean => plate?.ledger != null && i === plate.nibbles.length;
+const isLedgerCard = (i: number): boolean => order()[i]?.kind === "ledger";
 
 // tiny markdown (esc, mdLite) and anchor-linked prose live in src/prose.ts,
 // shared with the node test build.
@@ -124,7 +148,7 @@ function buildNibbleCard(nb: NibbleData, i: number): HTMLElement {
   // links re-evaluate for free.
   const drawn = (id: string): boolean => anchorDrawnAt(nb.visual, id, dialLevel);
   const tpl = document.createElement("template");
-  tpl.innerHTML = `<article class="nibble${i === active ? " active" : ""}${fsOn && i === active ? " fs" : ""}" data-i="${i}">
+  tpl.innerHTML = `<article class="nibble${nb.answers ? " answer" : ""}${i === active ? " active" : ""}${fsOn && i === active ? " fs" : ""}" data-i="${i}">
     <div class="nbody">
       <div class="visual">
         ${expandButton()}
@@ -135,11 +159,24 @@ function buildNibbleCard(nb: NibbleData, i: number): HTMLElement {
         <div class="ntop"><span class="nno" title="nibble ${nb.n}">${nb.n}</span><h2 class="ntitle"><span class="vh">nibble ${nb.n}: </span>${proseToHtml(nb.title, drawn)}</h2></div>
         ${desc !== null ? `<p class="desc">${proseToHtml(desc, drawn)}</p>` : ""}
         ${nb.because ? `<p class="because">over budget because: ${esc(nb.because)}</p>` : ""}
-        <div class="nmeta"><span class="nkind">${esc(vs.kind)}</span></div>
+        <div class="nmeta"><span class="nkind">${esc(vs.kind)}</span>${nb.answers
+          ? `<button type="button" class="answers-chip" data-answers="${esc(nb.answers)}" title="the comment this card answers — open its thread">answers ${esc(nb.answers)}</button>`
+          : ""}${answeredIn(nb.n)}</div>
       </aside>
     </div>
   </article>`;
   return tpl.content.firstElementChild as HTMLElement;
+}
+
+// answeredIn: on a card someone asked more about, chips to the answer cards
+// the agent added for it.
+function answeredIn(n: number): string {
+  if (!plate) return "";
+  const { targets } = plateOrder();
+  const cards = answersOnNibble(n, plate.nibbles, (id) => targets.get(id));
+  if (!cards.length) return "";
+  return `<span class="answered-in">answered in ${cards.map((c) =>
+    `<button type="button" class="answered-chip" data-to-nibble="${c}" title="an answer card the agent added — go to it">n${c}</button>`).join(" ")}</span>`;
 }
 
 // expandButton: ⤢ on a visual — fullscreen (f)
@@ -171,12 +208,20 @@ function buildLedgerCard(ledger: LedgerData, i: number): HTMLElement {
   return card;
 }
 
+// buildCards: the strip's cards from index `from` on, in strip order.
+function buildCards(from: number): HTMLElement[] {
+  if (!plate) return [];
+  return order().slice(from).map((c, k) => c.kind === "ledger"
+    ? buildLedgerCard(plate!.ledger!, from + k)
+    : buildNibbleCard(plate!.nibbles[c.nibble], from + k));
+}
+
 // mountCard: the per-card wiring — click to activate, and the per-kind
 // renderer swapping the fallback summary for the rendered visual when one
 // is registered for its kind.
 function mountCard(card: HTMLElement): void {
   card.addEventListener("click", () => setActive(Number(card.dataset.i)));
-  const nb = plate?.nibbles[Number(card.dataset.i)];
+  const nb = nibbleOfCard(Number(card.dataset.i));
   if (!nb) return; // the ledger card renders its own body in buildLedgerCard
   const body = renderVisualBody(nb.visual, { n: nb.n, anchored: anchorRefIndex(nb.refs), refs: nb.refs, level: dialLevel, visited: hostVisited });
   if (!body) return;
@@ -217,7 +262,8 @@ function syncGhost(): void {
 // agent is still writing, the final count once sealed.
 function renderProgress(): void {
   if (!plate) return;
-  const pl = progressLabel(plate.open, plate.nibbles.length, plate.total);
+  const answers = plate.answers ?? 0;
+  const pl = progressLabel(plate.open, plate.nibbles.length - answers, plate.total, answers);
   $("#progress").innerHTML = (pl.live ? `<span class="pulse"></span>` : "") + esc(pl.text);
 }
 
@@ -245,9 +291,8 @@ function render(): void {
   const strip = $("#strip");
   watcher.disconnect(); // the old cards go with the strip
   strip.innerHTML = "";
-  plate.nibbles.forEach((nb, i) => strip.appendChild(buildNibbleCard(nb, i)));
-  // The not-shown ledger ends a diff plate: one last card after the nibbles.
-  if (plate.ledger) strip.appendChild(buildLedgerCard(plate.ledger, plate.nibbles.length));
+  // The not-shown ledger ends a diff plate's walkthrough; answer cards follow.
+  for (const card of buildCards(0)) strip.appendChild(card);
 
   // A selection survives the rebuild only while its element is drawn at the
   // dial level. (a ledger-card selection has no dial levels to survive)
@@ -308,7 +353,7 @@ function setDial(level: DialLevel): void {
 function currentTarget(): string {
   if (!plate) return `n${active + 1}`;
   if (isLedgerCard(active)) return ledgerCommentTarget(hostSelection, active);
-  const nb = plate.nibbles[active];
+  const nb = nibbleOfCard(active);
   return nb ? commentTarget(nb.n, hostSelection, active) : ""; // an empty strip: nothing to point at yet
 }
 
@@ -434,14 +479,16 @@ function watchCards(): void {
 // cardLabel: how the rail and the step buttons name a card.
 function cardLabel(i: number): string {
   if (!plate) return "";
-  return isLedgerCard(i) ? "not-shown ledger" : `nibble ${plate.nibbles[i]?.n ?? i + 1}`;
+  if (isLedgerCard(i)) return "not-shown ledger";
+  const nb = nibbleOfCard(i);
+  return nb?.answers ? `nibble ${nb.n} · answers ${nb.answers}` : `nibble ${nb?.n ?? i + 1}`;
 }
 
 // cardShort: the rail's one-glyph name for a card — the nibble's number,
 // a list mark for the ledger.
 function cardShort(i: number): string {
   if (!plate) return "";
-  return isLedgerCard(i) ? "≡" : String(plate.nibbles[i]?.n ?? i + 1);
+  return isLedgerCard(i) ? "≡" : String(nibbleOfCard(i)?.n ?? i + 1);
 }
 
 // rail: one numbered segment per card in the top bar — read, active, or
@@ -461,11 +508,11 @@ function rail(): void {
     b.dataset.card = String(el.children.length);
     el.appendChild(b);
   }
-  const counts = plate ? badgeCounts(threads(), plate.nibbles.length, plate.ledger != null).cards : new Map<number, number>();
+  const counts = plate ? badgeCounts(threads(), order()).cards : new Map<number, number>();
   const names = Array.from({ length: want }, (_, i) => ({ label: cardShort(i), name: cardLabel(i) }));
   railSegments(names, active, read, counts).forEach((seg, i) => {
     const b = el.children[i] as HTMLButtonElement;
-    b.className = seg.state;
+    b.className = [seg.state, nibbleOfCard(i)?.answers ? "answer" : ""].filter(Boolean).join(" ");
     b.title = b.ariaLabel = seg.title;
     if (isLedgerCard(i)) b.innerHTML = icon("list", 14);
     else b.textContent = seg.label;
@@ -811,7 +858,7 @@ function focusThread(key: string | null): void {
 // element, exactly as clicking the element would.
 function goToThread(th: ChatThread): void {
   if (!plate) return;
-  const card = cardOfTarget(th.target, plate.nibbles.length, plate.ledger != null);
+  const card = cardOfTarget(th.target, order());
   if (card === null) return;
   setActive(card);
   const id = anchorOfTarget(th.target);
@@ -890,8 +937,7 @@ function renderChat(): void {
   if (!plate) return;
   const ths = threads();
   const turn = composerTurn();
-  const nibbleCount = plate.nibbles.length;
-  const hasLedger = plate.ledger != null;
+  const strip = order();
 
   $("#chat-turn").textContent = turn.text;
   const send = $<HTMLButtonElement>("#composer-send");
@@ -914,7 +960,7 @@ function renderChat(): void {
     list.innerHTML = `<p class="chat-empty">Nothing here yet. Select a node, a step or a file row and write below — or comment on the whole nibble.</p>`;
   }
   for (const th of ths) {
-    const card = cardOfTarget(th.target, nibbleCount, hasLedger);
+    const card = cardOfTarget(th.target, strip);
     const el = document.createElement("section");
     el.className = "thread" + (th.key === focusedThread ? " focused" : "");
     el.dataset.key = th.key;
@@ -926,7 +972,9 @@ function renderChat(): void {
     const lines = th.ref
       ? `<button type="button" class="mref tlines" title="${esc(th.ref.ref)} — open these lines in the drawer"><span class="mono">${esc(th.ref.path)}:${th.ref.start}${th.ref.end > th.ref.start ? `–${th.ref.end}` : ""}</span>${trustBadge(th.ref.trust)}</button>`
       : th.lines ? `<span class="mref tlines unsent" title="${esc(th.lines)}"><span class="mono">${esc(linesLabel(th.lines))}</span></span>` : "";
-    const head = `<header><button type="button" class="tchip mono" title="go to it on the plate">${esc(th.target || "plate")}</button>${lines}</header>`;
+    const answered = answerCardsFor(th, plate.nibbles)
+      .map((n) => `<button type="button" class="tchip to-card mono" data-to-nibble="${n}" title="the card the agent added to answer this — go to it">n${n}</button>`).join("");
+    const head = `<header><button type="button" class="tchip mono" title="go to it on the plate">${esc(th.target || "plate")}</button>${lines}${answered}</header>`;
     const msgs = th.messages.map((m) => {
       if (m.from === "draft") {
         return `<div class="msg draft"><span class="who">you · unsent</span><p>${esc(m.text)}</p><button type="button" class="rm" data-draft="${m.draftKey}" title="remove this draft" aria-label="remove this draft">${icon("close", 14)}</button></div>`;
@@ -962,7 +1010,7 @@ function applyBadges(ths: readonly ChatThread[]): void {
   if (!plate) return;
   const strip = $("#strip");
   strip.querySelectorAll(".msg-badge").forEach((b) => b.remove());
-  const counts = badgeCounts(ths, plate.nibbles.length, plate.ledger != null);
+  const counts = badgeCounts(ths, order());
   strip.querySelectorAll<HTMLElement>(".nibble").forEach((card) => {
     const i = Number(card.dataset.i);
     const n = counts.cards.get(i) ?? 0;
@@ -1047,6 +1095,16 @@ async function loadPlate(): Promise<void> {
   const plan = arrivalPlan(prev, shownShape);
   const prevCards = prev ? prev.nibbles.length + (prev.ledger ? 1 : 0) : 0;
   plate = next;
+  // An answer card the reader asked for lands beside the nibble it answers,
+  // mid-strip: rebuild, then take the camera to it — the one arrival that
+  // does, because the reader is waiting for it.
+  const landed = prev ? next.nibbles.slice(prev.nibbles.length).filter((nb) => nb.answers) : [];
+  if (landed.length) {
+    render();
+    const card = cardOfNibble(order(), next.nibbles.indexOf(landed[landed.length - 1]));
+    if (card !== null) setActive(card);
+    return;
+  }
   if (plan === "none") return;
   if (plan === "thread") {
     // only the conversation moved: the panel and the badges, nothing else
@@ -1069,9 +1127,7 @@ async function loadPlate(): Promise<void> {
 function appendCards(from: number): void {
   if (!plate) return;
   const strip = $("#strip");
-  const fresh: HTMLElement[] = [];
-  for (let i = from; i < plate.nibbles.length; i++) fresh.push(buildNibbleCard(plate.nibbles[i], i));
-  if (plate.ledger && from <= plate.nibbles.length) fresh.push(buildLedgerCard(plate.ledger, plate.nibbles.length));
+  const fresh = buildCards(from);
   const ghost = strip.querySelector(".ghost");
   for (const card of fresh) {
     card.classList.add("in");
@@ -1224,6 +1280,12 @@ threadList.addEventListener("click", (e) => {
   const th = threads().find((x) => x.key === section.dataset.key);
   const rm = t.closest<HTMLElement>("[data-draft]");
   if (rm) { removeDraft(Number(rm.dataset.draft)); return; }
+  const toCard = t.closest<HTMLElement>(".to-card");
+  if (toCard) {
+    const card = cardOfNibble(order(), Number(toCard.dataset.toNibble) - 1);
+    if (card !== null) { leaveSheet(); setActive(card); focusThread(section.dataset.key ?? null); }
+    return;
+  }
   if (t.closest(".tchip")) { if (th) { leaveSheet(); goToThread(th); } return; }
   if (t.closest(".tlines")) { if (th && th.ref) { leaveSheet(); goToThread(th); } return; }
   const mref = t.closest<HTMLElement>(".mref");
@@ -1360,6 +1422,20 @@ $("#strip").addEventListener("click", (e) => {
     setFullscreen(!fsOn);
     return;
   }
+  const answeredChip = t?.closest?.<HTMLElement>(".answered-chip");
+  if (answeredChip) {
+    e.stopImmediatePropagation();
+    const card = cardOfNibble(order(), Number(answeredChip.dataset.toNibble) - 1);
+    if (card !== null) setActive(card);
+    return;
+  }
+  const answersChip = t?.closest?.<HTMLElement>(".answers-chip");
+  if (answersChip) {
+    e.stopImmediatePropagation();
+    setChatOpen(true);
+    focusThread(threadOfComment(threads(), answersChip.dataset.answers ?? ""));
+    return;
+  }
   const chip = t?.closest?.("[data-ledger-path]");
   if (chip) {
     e.stopImmediatePropagation();
@@ -1374,7 +1450,7 @@ $("#strip").addEventListener("click", (e) => {
   setChatOpen(true);
   if (key) focusThread(key);
   else if (cardIdx !== null && plate) {
-    const th = threads().find((x) => cardOfTarget(x.target, plate!.nibbles.length, plate!.ledger != null) === Number(cardIdx));
+    const th = threads().find((x) => cardOfTarget(x.target, order()) === Number(cardIdx));
     focusThread(th ? th.key : null);
   }
 });

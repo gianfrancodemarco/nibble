@@ -75,7 +75,10 @@ type Nibble struct {
 	View        json.RawMessage `json:"view,omitempty"`
 	Because     string          `json:"because,omitempty"`
 	Refs        []NibbleRef     `json:"refs"`
-	Raw         json.RawMessage `json:"-"`
+	// Answers is the review comment id ("<round>.<index>") an answer card was
+	// written to answer; empty for a walkthrough nibble.
+	Answers string          `json:"answers,omitempty"`
+	Raw     json.RawMessage `json:"-"`
 }
 
 // Review is review.json: the human's answer — their comments, nothing more.
@@ -240,11 +243,26 @@ func ParsePlate(dir string) (*Plate, error) {
 			return nil, errf(CodePlateSealed, "done marker: %v", err)
 		}
 		p.Total = done.Total
-		if len(p.Nibbles) > done.Total {
-			return nil, errf(CodePlateSealed, "plate sealed at %d nibbles but %d exist", done.Total, len(p.Nibbles))
+		// Past the seal only answer cards may follow the walkthrough.
+		for i := done.Total; i < len(p.Nibbles); i++ {
+			if p.Nibbles[i].Answers == "" {
+				return nil, errf(CodePlateSealed, "plate sealed at %d nibbles but n%d.json exists and answers no comment", done.Total, i+1)
+			}
 		}
 	} else {
 		p.Open = true
+	}
+	// An answer card follows the walkthrough of a sealed plate.
+	for i, nib := range p.Nibbles {
+		if nib.Answers == "" {
+			continue
+		}
+		if p.Open {
+			return nil, errf(CodeNibbleAnswers, "n%d.json answers %s but the plate is still open: answer cards follow a sealed walkthrough", i+1, nib.Answers)
+		}
+		if i < p.Total {
+			return nil, errf(CodeNibbleAnswers, "n%d.json answers %s but sits inside the walkthrough (sealed at %d): answer cards come after it", i+1, nib.Answers, p.Total)
+		}
 	}
 
 	// Ledger.
@@ -262,8 +280,34 @@ func ParsePlate(dir string) (*Plate, error) {
 		return nil, err
 	}
 	p.Rounds = rounds
+	for i, nib := range p.Nibbles {
+		if nib.Answers != "" && !p.HasComment(nib.Answers) {
+			return nil, errf(CodeNibbleAnswers, "n%d.json answers %q, which is no comment of the thread (ids read <round>.<index>, like 2.1)", i+1, nib.Answers)
+		}
+	}
 
 	return p, nil
+}
+
+// AnswerCards is how many answer cards follow the walkthrough.
+func (p *Plate) AnswerCards() int {
+	n := 0
+	for _, nib := range p.Nibbles {
+		if nib.Answers != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// HasComment reports whether id ("<round>.<index>") names a comment of the
+// thread.
+func (p *Plate) HasComment(id string) bool {
+	var k, i int
+	if _, err := fmt.Sscanf(id, "%d.%d", &k, &i); err != nil || fmt.Sprintf("%d.%d", k, i) != id {
+		return false
+	}
+	return k >= 1 && k <= len(p.Rounds) && i >= 1 && i <= len(p.Rounds[k-1].Review.Comments)
 }
 
 func parseNibble(raw []byte, n int) (*Nibble, error) {

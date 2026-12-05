@@ -374,7 +374,20 @@ thread on the thing it points at; your reply lands under it, in the reader's
 chat panel, with the lines that prove it. Decide from the comment's text
 what it needs: a question gets an answer; a change request gets the change
 made where the work happens — in the code — and then a reply saying what
-changed, with a `--ref` on the new lines. The loop, in order:
+changed, with a `--ref` on the new lines.
+
+Sometimes a comment asks for **more**: a picture the plate does not show
+("show me what happens when the enqueue fails", "and the retry path?"). Words
+are the default answer. When a new visual says it better, add an **answer
+card**: `nibble add <plate> --answers <comment-id> --title … --visual …
+[--ref …]` — a nibble like any other, written after the walkthrough to
+answer that comment. It needs a sealed plate (`nibble.answers` on an open
+one: add to the walkthrough instead), it names a comment of the thread by
+its id (`3.1`), and it does not count against the nibble budget (text
+budgets still apply). In the reader the card lands right after the nibble
+the comment is on, and the view switches to it; still reply to the
+comment, saying what you added
+(`answer card n5 walks the failure path`). The loop, in order:
 
 1. The page outlived `serve`'s exit: a keeper holds the address, so the
    tab the human left open shows each reply the moment you write it. You
@@ -480,12 +493,42 @@ $ nibble serve <plate> --timeout 45m &
 reader: http://127.0.0.1:52314
 
 $ wait %1
-done — no comments · round 3
+comments: 1 · round 3
+
+## n2 · 3.1
+> show me the whole failure path, start to finish
+```
+
+```json review.3.json
+{ "comments": [
+    { "target": "n2", "text": "show me the whole failure path, start to finish" } ] }
+```
+
+A request for more. Three replies already said it in words; a sequence of
+the failure path says it better, so it gets an answer card, and the reply
+names it.
+
+```
+$ nibble add <plate> --answers 3.1 \
+    --title "When the enqueue fails, the handler deletes the stored original and answers 503: the client never gets a URL for an image that was not resized." \
+    --visual failure.json \
+    --ref "src/upload/handler.ts:15-19 @f3 the try around the enqueue"
+✓ n5 added — answer card for 3.1
+
+$ nibble reply <plate> --to 1 \
+    --text "Answer card n5 walks it: store, enqueue, and on failure delete and 503."
+✓ reply 1 of 1 — round 3 answered; the reader can send the next round
+
+$ nibble serve <plate> --timeout 45m &
+reader: http://127.0.0.1:52314
+
+$ wait %1
+done — no comments · round 4
 ```
 
 The thread on `s4` ran three messages deep without the plate changing: the
 nibble and its picture stayed where the human first looked, and the answers
 gathered under it — and the comment on lines 16-18 got its fix exactly
-there, with the reply's ref proving it. When a comment needs a new picture rather than an
-answer, say so in the reply — adding nibbles in reply arrives with the next
-version.
+there, with the reply's ref proving it. The one request for a picture got
+one: an answer card beside the nibble it was asked on, linked to its
+thread, with the walkthrough itself untouched.

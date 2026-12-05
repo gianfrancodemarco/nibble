@@ -184,16 +184,91 @@ function drawerBadges(threads: readonly ChatThread[], at: string, shown: readonl
 
 // --- targets → the plate ---
 
-// cardOfTarget: which card a target lives on — nibble N for n<N>…, the
-// ledger card for ledger…, the first card for an untargeted comment, null
-// for a nibble the plate does not have.
-function cardOfTarget(target: string | undefined, nibbles: number, hasLedger: boolean): number | null {
-  if (!target) return nibbles > 0 || hasLedger ? 0 : null;
-  if (target.startsWith("ledger")) return hasLedger ? nibbles : null;
+// --- the strip: which card holds what ---
+
+// StripCard: one card of the strip — a nibble (its index in the plate's
+// nibbles) or the not-shown ledger.
+type StripCard = { kind: "nibble"; nibble: number } | { kind: "ledger" };
+
+// stripOrder: the cards in reading order — the walkthrough's nibbles and
+// the ledger that ends a diff plate's walkthrough, with each answer card
+// (a nibble carrying `answers`) right after the card its comment is on:
+// targetOf maps the answered comment's id to its thread's target. Answers
+// to the same card follow it in number order; an answer whose target names
+// no card (untargeted, unknown) goes last. A card's index on the strip is
+// its index here.
+function stripOrder(nibbles: readonly { answers?: string }[], hasLedger: boolean, targetOf: (id: string) => string | undefined): StripCard[] {
+  const out: StripCard[] = [];
+  nibbles.forEach((nb, i) => { if (!nb.answers) out.push({ kind: "nibble", nibble: i }); });
+  if (hasLedger) out.push({ kind: "ledger" });
+  const after = new Map<number, number>(); // inserted answer card → the card index it hangs off (by identity)
+  nibbles.forEach((nb, i) => {
+    if (!nb.answers) return;
+    const card: StripCard = { kind: "nibble", nibble: i };
+    const target = targetOf(nb.answers);
+    const anchor = target ? cardOfTarget(target, out) : null; // untargeted: no card to hang off
+    if (anchor === null) {
+      out.push(card);
+      return;
+    }
+    // skip the answers already hanging off the same card
+    let at = anchor + 1;
+    const anchorCard = out[anchor];
+    while (at < out.length && out[at].kind === "nibble" && after.get((out[at] as { nibble: number }).nibble) === cardKey(anchorCard)) at++;
+    out.splice(at, 0, card);
+    after.set(i, cardKey(anchorCard));
+  });
+  return out;
+}
+
+// cardKey: a stable name for a card — its nibble index, or -1 for the ledger.
+function cardKey(c: StripCard): number {
+  return c.kind === "ledger" ? -1 : c.nibble;
+}
+
+// cardOfNibble: the card holding the nibble at index i, or null.
+function cardOfNibble(order: readonly StripCard[], i: number): number | null {
+  const c = order.findIndex((x) => x.kind === "nibble" && x.nibble === i);
+  return c < 0 ? null : c;
+}
+
+// cardOfTarget: which card a target lives on — nibble N's card for n<N>…,
+// the ledger card for ledger…, the first card for an untargeted comment,
+// null for a nibble the plate does not have.
+function cardOfTarget(target: string | undefined, order: readonly StripCard[]): number | null {
+  if (!target) return order.length > 0 ? 0 : null;
+  if (target.startsWith("ledger")) {
+    const c = order.findIndex((x) => x.kind === "ledger");
+    return c < 0 ? null : c;
+  }
   const m = /^n(\d+)(?::|$)/.exec(target);
   if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= nibbles ? n - 1 : null;
+  return cardOfNibble(order, Number(m[1]) - 1);
+}
+
+// answersOnNibble: the numbers of the answer cards written to answer a
+// comment on nibble n (the whole card or one of its elements), in number
+// order — what the questioned card links to.
+function answersOnNibble(n: number, nibbles: readonly { n: number; answers?: string }[], targetOf: (id: string) => string | undefined): number[] {
+  return nibbles.filter((nb) => {
+    if (!nb.answers) return false;
+    const m = /^n(\d+)(?::|$)/.exec(targetOf(nb.answers) ?? "");
+    return m !== null && Number(m[1]) === n;
+  }).map((nb) => nb.n);
+}
+
+// threadOfComment: the key of the thread holding the reader's comment id —
+// an opener's own, or its opener's for a follow-up — or null.
+function threadOfComment(threads: readonly ChatThread[], id: string): string | null {
+  const th = threads.find((t) => t.messages.some((m) => m.from === "reader" && m.id === id));
+  return th ? th.key : null;
+}
+
+// answerCardsFor: the numbers of the answer cards written to answer any
+// comment of the thread, in number order.
+function answerCardsFor(th: ChatThread, nibbles: readonly { n: number; answers?: string }[]): number[] {
+  const ids = new Set(th.messages.filter((m) => m.from === "reader" && m.id).map((m) => m.id));
+  return nibbles.filter((nb) => nb.answers !== undefined && ids.has(nb.answers)).map((nb) => nb.n);
 }
 
 // anchorOfTarget: the element id a target names on its card, or null for a
@@ -213,12 +288,12 @@ interface BadgeCounts {
   keys: Map<string, string>; // "<card>:<id>" → thread key (first thread wins)
 }
 
-function badgeCounts(threads: readonly ChatThread[], nibbles: number, hasLedger: boolean): BadgeCounts {
+function badgeCounts(threads: readonly ChatThread[], order: readonly StripCard[]): BadgeCounts {
   const cards = new Map<number, number>();
   const elements = new Map<string, number>();
   const keys = new Map<string, string>();
   for (const th of threads) {
-    const card = cardOfTarget(th.target, nibbles, hasLedger);
+    const card = cardOfTarget(th.target, order);
     if (card === null) continue;
     const n = th.messages.length;
     cards.set(card, (cards.get(card) ?? 0) + n);

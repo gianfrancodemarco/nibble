@@ -166,6 +166,9 @@ kbd {
 #rail > button:hover { color: var(--ink); border-color: var(--line-strong); }
 #rail > button.read { color: var(--ink-soft); border-color: var(--line-strong); background: var(--card); }
 #rail > button.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); min-width: 40px; }
+/* answer cards follow the walkthrough: their segments are dashed and blue */
+#rail > button.answer { border-style: dashed; color: var(--sel); border-color: color-mix(in srgb, var(--sel) 50%, transparent); }
+#rail > button.answer.on { background: var(--sel); border-color: var(--sel); border-style: solid; color: var(--on-sel); }
 #rail .rail-badge {
   position: absolute; top: -6px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -295,6 +298,24 @@ kbd {
   padding: 2px 9px;
 }
 .card-badge:hover { border-color: var(--sel); }
+/* an answer card: added after the walkthrough to answer a comment — its
+   number wears the conversation's blue, and a chip names the comment */
+.nibble.answer .nno { color: var(--sel); background: color-mix(in srgb, var(--sel) 14%, var(--card)); }
+.answers-chip {
+  font: 600 12px var(--mono); color: var(--sel);
+  background: color-mix(in srgb, var(--sel) 8%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--sel) 45%, transparent); border-radius: 999px;
+  padding: 2px 9px;
+}
+.answers-chip:hover { border-style: solid; border-color: var(--sel); }
+/* on the questioned card: where its answers are */
+.answered-in { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.answered-chip {
+  font: 600 12px var(--mono); color: var(--sel); padding: 2px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--sel) 8%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--sel) 45%, transparent);
+}
+.answered-chip:hover { border-style: solid; border-color: var(--sel); }
 
 /* the visual: one pane on the card's own canvas surface — no frame of its
    own. On a phone it has a fixed slot under the words. */
@@ -751,6 +772,7 @@ kbd {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 .tchip:hover { border-color: var(--sel); background: color-mix(in srgb, var(--sel) 14%, transparent); }
+.tchip.to-card { border-style: dashed; }
 .tid { font-size: 11px; color: var(--muted); }
 .tid.new { color: var(--accent-ink); font-weight: 600; }
 .msgs { display: flex; flex-direction: column; gap: 8px; }

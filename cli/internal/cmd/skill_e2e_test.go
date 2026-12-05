@@ -225,6 +225,21 @@ func TestSkillConversationTranscript(t *testing.T) {
 	repo := skillRepo(t)
 	ctx := Ctx{Dir: repo, Home: t.TempDir()}
 	plate := buildSkillPlate(t, ctx, string(raw))
+	// an answer card's --visual names an example visual, as the authoring
+	// transcript's do
+	visuals := t.TempDir()
+	if err := fs.WalkDir(skill.FS, "claude-code/examples", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := fs.ReadFile(skill.FS, p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(visuals, filepath.Base(p)), raw, 0o644)
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, a := range actions {
 		if a.file != "" {
@@ -238,8 +253,11 @@ func TestSkillConversationTranscript(t *testing.T) {
 			continue // the wait is TestEndToEnd's job; the files above stand in for it
 		}
 		for i, v := range args {
-			if v == "<plate>" {
+			switch {
+			case v == "<plate>":
 				args[i] = plate
+			case strings.HasSuffix(v, ".json") && !strings.Contains(v, string(os.PathSeparator)):
+				args[i] = filepath.Join(visuals, v)
 			}
 		}
 		code, _, errb := run(t, ctx, args...)
@@ -251,8 +269,15 @@ func TestSkillConversationTranscript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("final plate: %v", err)
 	}
-	if len(p.Rounds) != 2 || p.Turn() != protocol.TurnReader {
-		t.Fatalf("plate has %d rounds, turn %q; want 2 answered rounds", len(p.Rounds), p.Turn())
+	if len(p.Rounds) != 3 || p.Turn() != protocol.TurnReader {
+		t.Fatalf("plate has %d rounds, turn %q; want 3 answered rounds", len(p.Rounds), p.Turn())
+	}
+	// round 3 asked for more and got an answer card after the walkthrough
+	if p.Total != 4 || p.AnswerCards() != 1 || p.Nibbles[4].Answers != "3.1" {
+		t.Fatalf("want an answer card n5 for 3.1 after 4 walkthrough nibbles; total %d, %d cards", p.Total, p.AnswerCards())
+	}
+	if rep := p.Rounds[2].ReplyTo(1); rep == nil || !strings.Contains(rep.Text, "n5") {
+		t.Fatalf("round 3's reply should name the answer card, got %+v", rep)
 	}
 	if h := p.History(2, 1); len(h) != 2 {
 		t.Fatalf("round 2's comment should continue a thread with two messages of history, got %d", len(h))

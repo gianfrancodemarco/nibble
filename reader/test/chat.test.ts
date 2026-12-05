@@ -69,14 +69,57 @@ t("draftComments: follow-ups carry thread and no target, openers carry target", 
   eq(JSON.parse(reviewBody(draftComments([]))), { comments: [] }, "no drafts is done");
 });
 
+// walk(n): n walkthrough nibbles; ans(...ids): answer cards after them
+const walk = (n: number): { answers?: string }[] => Array.from({ length: n }, () => ({}));
+const ans = (...ids: string[]): { answers?: string }[] => ids.map((answers) => ({ answers }));
+
+// targets: the thread target each answered comment is on
+const targets = (m: Record<string, string>) => (id: string): string | undefined => m[id];
+const none = targets({});
+
+t("stripOrder: the walkthrough and the ledger", () => {
+  eq(stripOrder(walk(3), false, none), [{ kind: "nibble", nibble: 0 }, { kind: "nibble", nibble: 1 }, { kind: "nibble", nibble: 2 }], "walkthrough only");
+  eq(stripOrder(walk(2), true, none), [{ kind: "nibble", nibble: 0 }, { kind: "nibble", nibble: 1 }, { kind: "ledger" }], "the ledger ends the walkthrough");
+  eq(stripOrder([], false, none), [], "an empty plate");
+});
+
+t("stripOrder puts an answer card right after the nibble it answers", () => {
+  const nibs = [...walk(4), ...ans("2.1")];
+  eq(stripOrder(nibs, true, targets({ "2.1": "n2:cache" })).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 5, 3, 4, "L"], "n5 answers a comment on nibble 2");
+  eq(stripOrder([...walk(4), ...ans("2.1", "1.1")], false, targets({ "2.1": "n2", "1.1": "n2:db" })).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 5, 6, 3, 4], "two answers to nibble 2, in number order");
+  eq(stripOrder(nibs, true, targets({ "2.1": "ledger:src/a.ts" })).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 3, 4, "L", 5], "an answer to the ledger follows it");
+  eq(stripOrder(nibs, true, none).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 3, 4, "L", 5], "an unknown target: at the end");
+  eq(stripOrder(nibs, true, targets({ "2.1": "" })).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 3, 4, "L", 5], "an untargeted comment: at the end");
+  eq(stripOrder([...walk(3), ...ans("1.1", "2.1")], false, targets({ "1.1": "n2", "2.1": "n4" })).map((c) => c.kind === "ledger" ? "L" : c.nibble + 1),
+    [1, 2, 4, 5, 3], "an answer to a comment on an answer card follows that card");
+});
+
 t("cardOfTarget maps targets to cards", () => {
-  eq(cardOfTarget("n2:s4", 3, false), 1, "element on nibble 2");
-  eq(cardOfTarget("n3", 3, false), 2, "whole nibble");
-  eq(cardOfTarget("ledger:src/a.ts", 3, true), 3, "ledger card after the nibbles");
-  eq(cardOfTarget("ledger", 3, false), null, "no ledger card");
-  eq(cardOfTarget(undefined, 3, false), 0, "untargeted → first card");
-  eq(cardOfTarget("n9", 3, false), null, "nibble the plate lacks");
-  eq(cardOfTarget("plate", 3, false), null, "unknown target");
+  const plain = stripOrder(walk(3), false, none);
+  eq(cardOfTarget("n2:s4", plain), 1, "element on nibble 2");
+  eq(cardOfTarget("n3", plain), 2, "whole nibble");
+  eq(cardOfTarget("ledger:src/a.ts", stripOrder(walk(3), true, none)), 3, "ledger card after the nibbles");
+  eq(cardOfTarget("ledger", plain), null, "no ledger card");
+  eq(cardOfTarget(undefined, plain), 0, "untargeted → first card");
+  eq(cardOfTarget(undefined, []), null, "untargeted on an empty strip");
+  eq(cardOfTarget("n9", plain), null, "nibble the plate lacks");
+  eq(cardOfTarget("plate", plain), null, "unknown target");
+});
+
+t("cardOfTarget finds answer cards where they sit", () => {
+  const order = stripOrder([...walk(4), ...ans("2.1", "1.1")], true, targets({ "2.1": "n2", "1.1": "ledger" }));
+  eq(cardOfTarget("n2", order), 1, "nibble 2");
+  eq(cardOfTarget("n5", order), 2, "its answer card right after it");
+  eq(cardOfTarget("n3", order), 3, "the walkthrough resumes");
+  eq(cardOfTarget("ledger:src/a.ts", order), 5, "the ledger after the walkthrough");
+  eq(cardOfTarget("n6:retry", order), 6, "the ledger's answer card after it");
+  eq(cardOfNibble(order, 4), 2, "nibble index 4 is card 2");
+  eq(cardOfNibble(order, 9), null, "no such nibble");
 });
 
 t("anchorOfTarget pulls the element id", () => {
@@ -89,7 +132,7 @@ t("anchorOfTarget pulls the element id", () => {
 
 t("badgeCounts counts messages per card and per element", () => {
   const ths = buildThreads(twoRounds, [{ key: 1, thread: "1.1", text: "d" }]);
-  const b = badgeCounts(ths, 3, true);
+  const b = badgeCounts(ths, stripOrder(walk(3), true, none));
   eq(b.cards.get(1), 4, "nibble 2: opener, reply, follow-up, draft");
   eq(b.elements.get("1:s4"), 4, "the s4 element");
   eq(b.keys.get("1:s4"), "1.1", "badge opens thread 1.1");
@@ -97,6 +140,43 @@ t("badgeCounts counts messages per card and per element", () => {
   eq(b.elements.get("3:src/x.ts"), 2, "ledger row");
   eq(b.cards.get(0), 1, "nibble 1: the round-2 opener");
   ok(!b.elements.has("0:"), "a whole-card target badges no element");
+});
+
+t("badgeCounts counts an answer card's messages on its own card", () => {
+  const order = stripOrder([...walk(2), ...ans("1.1")], true, targets({ "1.1": "ledger" }));
+  const ths = buildThreads({ turn: "reader", rounds: [{ n: 1, comments: [
+    { id: "1.1", target: "n3:retry", text: "and the backoff?", reply: null },
+  ] }] }, []);
+  const b = badgeCounts(ths, order);
+  eq(b.cards.get(3), 1, "n3 is card 3, after the ledger it answers");
+  eq(b.elements.get("3:retry"), 1, "its element");
+});
+
+t("threadOfComment finds the thread a comment id belongs to", () => {
+  const ths = buildThreads(twoRounds, []);
+  eq(threadOfComment(ths, "1.1"), "1.1", "an opener is its own thread");
+  const followUp = twoRounds.rounds[1]?.comments.find((c) => c.thread)?.id;
+  ok(followUp !== undefined, "the fixture has a follow-up");
+  eq(threadOfComment(ths, followUp!), "1.1", "a follow-up belongs to its opener's thread");
+  eq(threadOfComment(ths, "9.9"), null, "no such comment");
+});
+
+t("answerCardsFor lists the cards that answer a thread", () => {
+  const ths = buildThreads(twoRounds, []);
+  const th = ths.find((x) => x.key === "1.1")!;
+  const followUp = twoRounds.rounds[1]!.comments.find((c) => c.thread)!.id;
+  const nibbles = [{ n: 1 }, { n: 2 }, { n: 3, answers: "1.1" }, { n: 4, answers: followUp }, { n: 5, answers: "1.2" }];
+  eq(answerCardsFor(th, nibbles), [3, 4], "the opener's card and the follow-up's, not another thread's");
+  eq(answerCardsFor(th, [{ n: 1 }]), [], "none");
+});
+
+t("answersOnNibble lists the answer cards to comments on a nibble", () => {
+  const nibs = [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4, answers: "2.2" }, { n: 5, answers: "3.1" }, { n: 6, answers: "1.1" }];
+  const tgt = targets({ "2.2": "n3:expiry", "3.1": "n3", "1.1": "ledger:src/a.ts" });
+  eq(answersOnNibble(3, nibs, tgt), [4, 5], "two answers to comments on nibble 3, element or whole card");
+  eq(answersOnNibble(2, nibs, tgt), [], "none on nibble 2");
+  eq(answersOnNibble(1, nibs, tgt), [], "a ledger comment is on no nibble");
+  eq(answersOnNibble(4, [...nibs, { n: 7, answers: "4.1" }], targets({ "4.1": "n4:retry" })), [7], "an answer card can be answered too");
 });
 
 t("turnLabel words whose move it is", () => {
