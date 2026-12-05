@@ -5,11 +5,14 @@
 // landed and pulse; sealed plates state the final count, once.
 interface ProgressLabel { text: string; live: boolean; }
 
-function progressLabel(open: boolean, nibbles: number, total: number): ProgressLabel {
+// nibbles counts the walkthrough; answers, the answer cards added after the
+// seal.
+function progressLabel(open: boolean, nibbles: number, total: number, answers = 0): ProgressLabel {
   if (open) {
     return { text: `${nibbles} nibble${nibbles === 1 ? "" : "s"} · still being written`, live: true };
   }
-  return { text: `${nibbles} of ${total} · sealed`, live: false };
+  const more = answers > 0 ? ` · ${answers} answer${answers === 1 ? "" : "s"}` : "";
+  return { text: `${nibbles} of ${total} · sealed${more}`, live: false };
 }
 
 // --- the append-or-rebuild decision on a reload ---

@@ -55,6 +55,7 @@ Fixtures: [`golden/plates/`](golden/plates/).
 | `view` | object | optional camera hint on the plate's canvas |
 | `because` | string | optional reason for exceeding a budget, shown to the reader |
 | `refs` | array | stored refs (below), may be empty |
+| `answers` | string | optional comment id (`<round>.<index>`) — marks an answer card (see `done`) |
 
 ### description — levelled prose
 
@@ -87,8 +88,15 @@ description has no visual, so an anchor link there fails with
 
 ### done
 
-`{"total": N}` — the final nibble count. A nibble file numbered beyond
-`total` makes the plate invalid: sealing is a promise.
+`{"total": N}` — the walkthrough's final nibble count. A nibble file
+numbered beyond `total` makes the plate invalid (`plate.sealed`): sealing is
+a promise. The one exception is an **answer card**: a nibble carrying
+`answers`, the id of a review comment it was written to answer (`nibble add
+--answers`). Answer cards follow the walkthrough of a sealed plate, after
+`total`, in the order they were written; they do not reopen the plate,
+change `total` or touch the ledger. A nibble carrying `answers` on an open
+plate, numbered within `total`, or naming no comment of the thread is
+`nibble.answers`.
 
 ### ledger.json — the not-shown ledger
 
@@ -345,7 +353,8 @@ can return:
 | `plate.version.missing` | no `version` field |
 | `plate.version.unsupported` | version this consumer does not implement |
 | `plate.nibbles.gap` | nibble numbering has a hole |
-| `plate.sealed` | nibbles beyond the sealed `total` |
+| `plate.sealed` | nibbles beyond the sealed `total` that are not answer cards |
+| `nibble.answers` | `answers` on an open plate, inside the walkthrough, or naming no comment |
 | `nibble.file` | nibble file unreadable |
 | `nibble.visual.missing` | nibble has no visual |
 | `review.malformed` | a review file is not a review: bad shape, or a comment without text |

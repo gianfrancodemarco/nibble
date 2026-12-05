@@ -17,6 +17,7 @@ type plateExpected struct {
 	Turn    string `json:"turn,omitempty"`    // whose move, when the fixture cares
 	Rounds  *int   `json:"rounds,omitempty"`  // review rounds on the plate
 	Threads *int   `json:"threads,omitempty"` // conversations reassembled
+	Answers *int   `json:"answers,omitempty"` // answer cards after the walkthrough
 }
 
 func init() {
@@ -63,6 +64,9 @@ func init() {
 		}
 		if want.Threads != nil && len(p.Threads()) != *want.Threads {
 			t.Errorf("%s: %d threads, want %d", path, len(p.Threads()), *want.Threads)
+		}
+		if want.Answers != nil && p.AnswerCards() != *want.Answers {
+			t.Errorf("%s: %d answer cards, want %d", path, p.AnswerCards(), *want.Answers)
 		}
 	}
 }

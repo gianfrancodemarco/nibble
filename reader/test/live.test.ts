@@ -9,6 +9,9 @@ t("progressLabel: an open plate is counted and marked live", () => {
 
 t("progressLabel: a sealed plate says so, without the pulse", () => {
   eq(progressLabel(false, 3, 3), { text: "3 of 3 · sealed", live: false });
+  eq(progressLabel(false, 3, 3, 0), { text: "3 of 3 · sealed", live: false }, "no answer cards");
+  eq(progressLabel(false, 3, 3, 1), { text: "3 of 3 · sealed · 1 answer", live: false }, "one answer card");
+  eq(progressLabel(false, 4, 4, 2), { text: "4 of 4 · sealed · 2 answers", live: false }, "two");
 });
 
 // Real nibbles from the explain-stampede golden plate (trimmed refs — the
