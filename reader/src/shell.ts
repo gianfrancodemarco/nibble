@@ -66,3 +66,9 @@ function zoomKeyDelta(key: string): number | null {
   if (key === "0") return 0;
   return null;
 }
+
+// hasELI5: does the plate carry any ELI5 text — on its header or on any
+// nibble? The dial shows its eli5 position only then.
+function hasELI5(header: LevelledText | undefined, nibbles: readonly { description?: LevelledText }[]): boolean {
+  return !!header?.eli5 || nibbles.some((nb) => !!nb.description?.eli5);
+}

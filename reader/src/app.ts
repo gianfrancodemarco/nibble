@@ -272,6 +272,7 @@ function render(): void {
   closeDrawer(); // the strip rebuild would destroy a drawer left in a card
   $("#plate-title").textContent = plate.title;
   $("#plate-meta").textContent = `${aboutLabel(plate)} · ${plate.head_sha.slice(0, 7)}`;
+  syncELI5Dial();
   const plateDesc = descriptionAt(plate.description, dialLevel);
   $("#plate-desc").hidden = plateDesc === null;
   $("#plate-desc-text").innerHTML = plateDesc === null ? "" : mdLite(plateDesc);
@@ -344,6 +345,17 @@ function setDial(level: DialLevel): void {
     b.classList.toggle("on", b.dataset.level === level);
   });
   render(); // redraw in place: layout is computed from the full document
+}
+
+// syncELI5Dial: the eli5 position exists only on a plate with ELI5 text; a
+// plate without it (or one that lost it) reads at overview instead.
+function syncELI5Dial(): void {
+  const on = !!plate && hasELI5(plate.description, plate.nibbles);
+  document.querySelectorAll<HTMLButtonElement>('.dial-pos[data-level="eli5"]').forEach((b) => { b.hidden = !on; });
+  if (!on && dialLevel === "eli5") {
+    dialLevel = "overview";
+    document.querySelectorAll<HTMLButtonElement>(".dial-pos").forEach((b) => b.classList.toggle("on", b.dataset.level === dialLevel));
+  }
 }
 
 // --- camera: an animated transform, never a navigation ---
@@ -1382,7 +1394,7 @@ document.addEventListener("keydown", (e) => {
     const body = document.querySelector(".nibble.active .visual-body");
     if (body) body.dispatchEvent(new CustomEvent("zoomvisual", { detail: { delta: zoom } }));
   }
-  if (key === "d") setDial(dialToggle(dialLevel));
+  if (key === "d") setDial(dialNext(dialLevel, !!plate && hasELI5(plate.description, plate.nibbles)));
   if (key === "c") {
     e.preventDefault(); // or the c itself lands in the focused textarea
     focusComposer();

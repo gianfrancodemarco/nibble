@@ -13,13 +13,21 @@ interface AnchoredRef {
 }
 interface VisualSelection { card: number; id: string }
 
-// The detail dial: two positions in v0.1. Overview draws only unlevelled
-// elements; standard draws everything. Deep arrives in v0.2.
-type DialLevel = "overview" | "standard";
+// The detail dial: eli5 (when the plate has ELI5 text), overview and
+// standard. Overview draws only unlevelled elements, and so does eli5 — it
+// is the overview picture told in everyday words; standard draws everything.
+type DialLevel = "eli5" | "overview" | "standard";
 const DIAL_DEFAULT: DialLevel = "standard";
 
 function dialToggle(level: DialLevel): DialLevel {
   return level === "standard" ? "overview" : "standard";
+}
+
+// dialNext: what `d` turns to — eli5 → overview → standard → eli5 when the
+// plate has ELI5 text, overview ↔ standard otherwise.
+function dialNext(level: DialLevel, eli5On: boolean): DialLevel {
+  if (!eli5On) return dialToggle(level === "eli5" ? "standard" : level);
+  return level === "standard" ? "eli5" : level === "eli5" ? "overview" : "standard";
 }
 
 // visibleAt: is an element with this `level` hint drawn at the dial level?
@@ -29,15 +37,18 @@ function visibleAt(level: DialLevel, elLevel?: "standard"): boolean {
 }
 
 // LevelledText is a plate's or nibble's description: the overview is the skim
-// text, standard the fuller story shown at the dial's standard level.
-interface LevelledText { overview: string; standard?: string }
+// text, standard the fuller story shown at the dial's standard level, eli5
+// the same for a reader who does not know the codebase.
+interface LevelledText { overview: string; standard?: string; eli5?: string }
 
-// descriptionAt picks the description variant for a dial level. Fallback is
-// downward only: standard falls back to overview; the overview never shows
-// the long text. Null means nothing to show.
+// descriptionAt picks the description variant for a dial level. Standard and
+// eli5 fall back to the overview; the overview never shows another variant.
+// Null means nothing to show.
 function descriptionAt(d: LevelledText | undefined, level: DialLevel): string | null {
   if (!d) return null;
-  return level === "standard" ? d.standard ?? d.overview : d.overview;
+  if (level === "standard") return d.standard ?? d.overview;
+  if (level === "eli5") return d.eli5 ?? d.overview;
+  return d.overview;
 }
 
 interface RenderCtx {

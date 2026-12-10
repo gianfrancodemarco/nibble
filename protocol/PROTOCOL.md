@@ -62,16 +62,20 @@ Fixtures: [`golden/plates/`](golden/plates/).
 Plates and nibbles share one description shape, following the detail dial:
 
 ```json
-{"overview": "the skim text", "standard": "the fuller story"}
+{"overview": "the skim text", "standard": "the fuller story", "eli5": "the same, in everyday words"}
 ```
 
 `overview` is required and non-empty — the skim is the point; `standard` is
 optional, shown at the dial's standard level, **falling back to `overview`**
-when absent (never the other way: the overview never shows the long text). A
-description of any other shape fails with `plate.description` /
-`nibble.description`. Word budgets (overview ≤ 100, standard ≤ 250) are
-enforced by the CLI at authoring time, not by the protocol; a linked phrase
-counts as its phrase text.
+when absent (never the other way: the overview never shows the long text).
+`eli5` is optional too: the same explanation for a reader who does not know
+the codebase, shown at the dial's ELI5 level (below overview), falling back
+to `overview` when absent. An ELI5 variant carries **no inline code span**
+(`` `…` ``) — code names are what plain words replace — and is not empty when
+present. A description of any other shape fails with `plate.description` /
+`nibble.description`. Word budgets (overview ≤ 100, standard ≤ 250, ELI5 ≤
+150) are enforced by the CLI at authoring time, not by the protocol; a
+linked phrase counts as its phrase text.
 
 ### prose anchor links
 

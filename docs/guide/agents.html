@@ -50,6 +50,8 @@
 <span class="p">$</span> nibble add   &lt;plate&gt; --title "…" --visual timeline.json \
                --ref "src/cache/prices.ts:43-45 @cache"
 <span class="y">✗ rejected: src/cache/prices.ts has 41 lines, ref ends at 45</span>      <span class="d"># validation is strict, errors are fix-its</span>
+<span class="p">$</span> nibble add   &lt;plate&gt; --title "…" --visual map.json --description "…" \
+               --description-eli5 "…"                                <span class="d"># the same story in everyday words, for the ELI5 dial</span>
 <span class="p">$</span> nibble done  &lt;plate&gt; --check                                      <span class="d"># the would-be ledger, nothing written</span>
 <span class="p">$</span> nibble done  &lt;plate&gt;                                              <span class="d"># coverage check, writes ledger.json, seals</span>
 <span class="p">$</span> nibble lint  &lt;visual.json&gt;                                        <span class="d"># validate a visual standalone</span>

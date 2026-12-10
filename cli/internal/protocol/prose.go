@@ -52,6 +52,9 @@ func proseVariants(title string, d *Description) []string {
 		if d.Standard != "" {
 			out = append(out, d.Standard)
 		}
+		if d.ELI5 != "" {
+			out = append(out, d.ELI5)
+		}
 	}
 	return out
 }

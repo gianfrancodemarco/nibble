@@ -22,7 +22,7 @@
   <span class="spacer"></span>
   <nav id="rail" aria-label="nibbles"></nav>
   <span id="progress" class="meta"></span>
-  <span id="dial" role="group" aria-label="detail dial" title="detail dial (d) — skim the overview, or read everything at standard"><button type="button" class="dial-pos" data-level="overview">overview</button><button type="button" class="dial-pos on" data-level="standard">standard</button></span>
+  <span id="dial" role="group" aria-label="detail dial" title="detail dial (d) — ELI5 in everyday words, skim the overview, or read everything at standard"><button type="button" class="dial-pos" data-level="eli5" hidden title="explained in everyday words, for a reader who does not know the codebase">ELI5</button><button type="button" class="dial-pos" data-level="overview">overview</button><button type="button" class="dial-pos on" data-level="standard">standard</button></span>
   <button id="helpbtn" type="button" class="iconbtn" title="keys (?)" aria-label="keyboard shortcuts" aria-expanded="false" aria-controls="help"><kbd>?</kbd></button>
 </header>
 <div id="plate-desc" hidden><span id="plate-desc-text"></span><button id="plate-desc-more" type="button" hidden>more</button></div>
@@ -39,7 +39,7 @@
   <div class="krow"><kbd>f</kbd><span>fullscreen — the visual fills the window (also the expand button on the visual, or double-click it); ← → keep stepping</span></div>
   <div class="krow"><kbd>⎵</kbd><span>step the visual — sequence steps, timeline cursor, compare flip; <kbd>shift</kbd> reverses</span></div>
   <div class="krow"><kbd>+ − 0</kbd><span>zoom a map in / out / back to fit — or pinch, <kbd>⌘</kbd>-scroll, and drag to pan; the − n× + controls on the map do the same</span></div>
-  <div class="krow"><kbd>d</kbd><span>detail dial — overview / standard</span></div>
+  <div class="krow"><kbd>d</kbd><span>detail dial — ELI5 (when the plate has it) / overview / standard</span></div>
   <div class="krow"><kbd>c</kbd><span>write in the chat — a thread on the selection or the nibble; the agent replies in place</span></div>
   <div class="krow"><kbd>s</kbd><span>send your held drafts</span></div>
   <div class="krow"><kbd>esc</kbd><span>close this help, then the drawer's selected lines, the drawer, fullscreen, the selection</span></div>
@@ -55,7 +55,7 @@
   <span id="dock-count" class="mono" aria-live="polite"></span>
   <button id="dock-next" class="dockbtn" type="button" aria-label="next nibble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <span class="spacer"></span>
-  <span id="dock-dial" role="group" aria-label="detail dial"><button type="button" class="dial-pos" data-level="overview">overview</button><button type="button" class="dial-pos on" data-level="standard">standard</button></span>
+  <span id="dock-dial" role="group" aria-label="detail dial"><button type="button" class="dial-pos" data-level="eli5" hidden>ELI5</button><button type="button" class="dial-pos" data-level="overview">overview</button><button type="button" class="dial-pos on" data-level="standard">standard</button></span>
   <button id="dock-chat" class="dockbtn" type="button" aria-label="open the chat"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span id="dock-count-chat" class="rcount" hidden></span><span id="dock-live" class="pulse" hidden></span></button>
 </nav>
 </div>

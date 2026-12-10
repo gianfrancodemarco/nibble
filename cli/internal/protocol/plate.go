@@ -25,7 +25,17 @@ type About struct {
 type Description struct {
 	Overview string `json:"overview"`
 	Standard string `json:"standard,omitempty"`
+	// ELI5 explains the same thing to a reader who does not know the
+	// codebase; it is shown at the dial's ELI5 level.
+	ELI5 string `json:"eli5,omitempty"`
 }
+
+// codeSpan finds an inline code span: what ELI5 text must not carry.
+var codeSpan = regexp.MustCompile("`[^`\n]+`")
+
+// ELI5CodeSpan returns the first inline code span in an ELI5 text, or "" —
+// the CLI refuses one before writing, with the same rule the loader uses.
+func ELI5CodeSpan(md string) string { return codeSpan.FindString(md) }
 
 // validateDescription checks the shape rules shared by plate and nibble
 // descriptions; code is the error code to fail with.
@@ -39,6 +49,16 @@ func validateDescription(raw json.RawMessage, code, where string) (*Description,
 	}
 	if d.Overview == "" {
 		return nil, errf(code, "%s description needs a non-empty overview: the skim text is what makes a description readable at a glance", where)
+	}
+	// an explicit empty eli5 is a mistake, not an absent variant
+	var probe map[string]json.RawMessage
+	if json.Unmarshal(raw, &probe) == nil {
+		if p, ok := probe["eli5"]; ok && d.ELI5 == "" && string(p) != "null" {
+			return nil, errf(code, "%s description has an empty eli5 variant: write it, or leave the field out", where)
+		}
+	}
+	if m := codeSpan.FindString(d.ELI5); m != "" {
+		return nil, errf(code, "%s description: its eli5 variant carries %s — ELI5 text names no code, say what it does in everyday words", where, m)
 	}
 	return &d, nil
 }

@@ -18,6 +18,7 @@ const (
 	titleWordBudget        = 40
 	descOverviewWordBudget = 100
 	descStandardWordBudget = 250
+	descELI5WordBudget     = 150
 	nibbleBudgetSmall      = 7  // code and worktree plates
 	nibbleBudgetLarge      = 12 // range (PR chapter) plates
 )
@@ -25,23 +26,33 @@ const (
 // descriptionValue builds the levelled description object from the two flags,
 // or rejects a standard variant without an overview (code names where it
 // sits: plate.description or nibble.description).
-func descriptionValue(overview, standard, code string) (map[string]any, error) {
-	if overview == "" && standard == "" {
+func descriptionValue(overview, standard, eli5, code string) (map[string]any, error) {
+	if overview == "" && standard == "" && eli5 == "" {
 		return nil, nil
 	}
 	if overview == "" {
-		return nil, errf(code, "--description-standard without --description: the overview variant is the skim that makes a description readable at a glance")
+		flag := "--description-standard"
+		if standard == "" {
+			flag = "--description-eli5"
+		}
+		return nil, errf(code, "%s without --description: the overview variant is the skim that makes a description readable at a glance", flag)
+	}
+	if m := protocol.ELI5CodeSpan(eli5); m != "" {
+		return nil, errf(code, "--description-eli5 carries %s: ELI5 text names no code — say what it does in everyday words", m)
 	}
 	d := map[string]any{"overview": overview}
 	if standard != "" {
 		d["standard"] = standard
+	}
+	if eli5 != "" {
+		d["eli5"] = eli5
 	}
 	return d, nil
 }
 
 // checkDescriptionBudgets enforces the description word budgets (overview
 // ≤ 100, standard ≤ 250); callers skip it when --because is given.
-func checkDescriptionBudgets(overview, standard string) error {
+func checkDescriptionBudgets(overview, standard, eli5 string) error {
 	if n := wordCount(overview); n > descOverviewWordBudget {
 		return errf(CodeBudget,
 			"description overview is %d words (budget %d): the skim must skim — move the detail into the standard variant, or state a reason with --because", n, descOverviewWordBudget)
@@ -49,6 +60,10 @@ func checkDescriptionBudgets(overview, standard string) error {
 	if n := wordCount(standard); n > descStandardWordBudget {
 		return errf(CodeBudget,
 			"description standard is %d words (budget %d): tighten it, move detail into visuals, or state a reason with --because", n, descStandardWordBudget)
+	}
+	if n := wordCount(eli5); n > descELI5WordBudget {
+		return errf(CodeBudget,
+			"description eli5 is %d words (budget %d): explain one idea per sentence and drop the detail, or state a reason with --because", n, descELI5WordBudget)
 	}
 	return nil
 }
@@ -77,6 +92,7 @@ func RunAdd(ctx Ctx, args []string) int {
 	caption := fs.String("caption", "", "renamed: use --title")
 	description := fs.String("description", "", "overview description (markdown, ≤100 words)")
 	descStandard := fs.String("description-standard", "", "standard-level description (markdown, ≤250 words)")
+	descELI5 := fs.String("description-eli5", "", "ELI5 description for a reader who does not know the codebase (markdown, no code, ≤150 words)")
 	visualPath := fs.String("visual", "", "visual JSON file (required)")
 	because := fs.String("because", "", "reason for exceeding a budget")
 	answers := fs.String("answers", "", "comment id (e.g. 2.1) this answer card answers; sealed plates only")
@@ -97,7 +113,7 @@ func RunAdd(ctx Ctx, args []string) int {
 		fmt.Fprintln(ctx.Stderr, "nibble add: <plate>, --title and --visual are required")
 		return 2
 	}
-	desc, err := descriptionValue(*description, *descStandard, "nibble.description")
+	desc, err := descriptionValue(*description, *descStandard, *descELI5, "nibble.description")
 	if err != nil {
 		return fail(ctx, *jsonOut, err)
 	}
@@ -133,8 +149,8 @@ func RunAdd(ctx Ctx, args []string) int {
 	// dangling one now, with the declared ids in the message, rather than
 	// writing a nibble the next ParsePlate would refuse.
 	var proseDesc *protocol.Description
-	if *description != "" || *descStandard != "" {
-		proseDesc = &protocol.Description{Overview: *description, Standard: *descStandard}
+	if *description != "" || *descStandard != "" || *descELI5 != "" {
+		proseDesc = &protocol.Description{Overview: *description, Standard: *descStandard, ELI5: *descELI5}
 	}
 	if err := protocol.ValidateNibbleProse("nibble", *title, proseDesc, anchors); err != nil {
 		return fail(ctx, *jsonOut, err)
@@ -180,7 +196,7 @@ func RunAdd(ctx Ctx, args []string) int {
 			return fail(ctx, *jsonOut, errf(CodeBudget,
 				"title is %d words (budget %d): tighten it, move detail into the description or the visual, or state a reason with --because", n, titleWordBudget))
 		}
-		if err := checkDescriptionBudgets(*description, *descStandard); err != nil {
+		if err := checkDescriptionBudgets(*description, *descStandard, *descELI5); err != nil {
 			return fail(ctx, *jsonOut, err)
 		}
 		// the count budget is the walkthrough's: answer cards are outside it

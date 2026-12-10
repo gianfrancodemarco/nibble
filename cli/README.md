@@ -11,11 +11,13 @@ go install github.com/gianfrancodemarco/nibble/cli/cmd/nibble@main
 
 ```sh
 nibble new   --title <t> [--description <md>] [--description-standard <md>]
+             [--description-eli5 <md>]
              [--about code|worktree|<base>..<head>] [--json]
              # creates a plate under $NIBBLE_HOME/plates (default ~/.nibble/plates),
              # prints its path — the only stdout line
 
 nibble add   <plate> --title <md> [--description <md>] [--description-standard <md>]
+             [--description-eli5 <md>]
              --visual <file.json> [--ref <ref>]... [--because <reason>]
              [--answers <comment-id>] [--json]
              # validates the visual and every ref against the real repo
@@ -124,7 +126,7 @@ the written file (`because`: the nibble for `add`, `plate.json` for `new`)
 and shown to the reader:
 
 - titles: **40 words**
-- description overview: **100 words** · description standard: **250 words**
+- description overview: **100 words** · description standard: **250 words** · description eli5: **150 words** (no inline code: ELI5 text is for a reader who does not know the codebase)
 - replies: **150 words** (`because` is stored on the reply)
 - nibbles per plate: **7** (`code`, `worktree`) · **12** (`<base>..<head>`) — answer cards (`add --answers`) do not count
 
