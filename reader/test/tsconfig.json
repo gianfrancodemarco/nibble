@@ -37,6 +37,7 @@
     "compare.test.ts",
     "ledger.test.ts",
     "dial.test.ts",
+    "eli5.test.ts",
     "descriptions.test.ts",
     "wiring.test.ts",
     "live.test.ts",

@@ -11,15 +11,16 @@ promise — an agent mid-run must be able to read a rejection and fix itself.
 ### Requirement: Creating a plate
 
 `nibble new --title <t> [--description <md>] [--description-standard <md>]
-[--about code|worktree|<base>..<head>]` SHALL create a fresh plate directory
+[--description-eli5 <md>] [--about code|worktree|<base>..<head>]` SHALL create a fresh plate directory
 under `$NIBBLE_HOME/plates` (default `~/.nibble/plates`), write a valid
 `plate.json` (version 1, repo root and `head_sha` discovered from the working
 directory's git repository, `about` defaulting to `code`, the description
 variants stored under `description` when given), and print the plate path as
 the only stdout line (or `{"plate": "<path>"}` with `--json`).
-`--description-standard` without `--description` SHALL be rejected
-(`plate.description`): the overview variant is what makes a description
-skimmable.
+`--description-standard` or `--description-eli5` without `--description`
+SHALL be rejected (`plate.description`): the overview variant is what makes
+a description skimmable. An ELI5 variant carrying a code span SHALL be
+rejected (`plate.description`) before anything is written.
 
 #### Scenario: New plate in a git repo
 - **WHEN** `nibble new --title "Why checkout slows"` runs inside a git repo
@@ -44,10 +45,20 @@ skimmable.
 - **THEN** exit 1 with `plate.description` and a message asking for the
   overview variant
 
+#### Scenario: ELI5 variant stored
+- **WHEN** `nibble new --title t --description "the gist"
+  --description-eli5 "what it means for the shop"` runs
+- **THEN** `plate.json` carries `overview` and `eli5` under `description`
+
+#### Scenario: ELI5 variant alone rejected
+- **WHEN** `nibble new --title t --description-eli5 "only ELI5"` runs
+- **THEN** exit 1 with `plate.description` and a message asking for the
+  overview variant
+
 ### Requirement: Adding a nibble
 
 `nibble add <plate> --title <md> [--description <md>]
-[--description-standard <md>] --visual <file.json> [--ref <ref>]...
+[--description-standard <md>] [--description-eli5 <md>] --visual <file.json> [--ref <ref>]...
 [--answers <comment-id>]` SHALL validate the visual, validate and
 fingerprint every ref against the real repository, and write the next
 `n<N>.json` atomically (temp file + rename), with the description variants
@@ -58,8 +69,9 @@ comment of the plate's thread (`nibble.answers` otherwise) and the plate
 SHALL be sealed (`nibble.answers` on an open plate, the message saying to
 add to the walkthrough or seal first). The removed `--caption` flag SHALL be
 a usage error (exit 2) whose message names `--title`.
-`--description-standard` without `--description` SHALL be rejected
-(`nibble.description`). On any rejection nothing is written, the error code
+`--description-standard` or `--description-eli5` without `--description`
+SHALL be rejected (`nibble.description`), and so SHALL an ELI5 variant
+carrying a code span. On any rejection nothing is written, the error code
 and a fix-it message go to stderr (or structured `--json`), and the exit
 code is 1.
 
@@ -102,6 +114,15 @@ code is 1.
 #### Scenario: Old flag names the new one
 - **WHEN** `add` runs with `--caption "the claim"`
 - **THEN** exit 2 and the usage error names `--title`
+
+#### Scenario: ELI5 variant stored on the nibble
+- **WHEN** `add` runs with `--description "skim"` and `--description-eli5
+  "in everyday words"`
+- **THEN** the written nibble's `description` carries `overview` and `eli5`
+
+#### Scenario: ELI5 variant with a code span refused
+- **WHEN** `add` runs with ``--description-eli5 "the `cache` is cold"``
+- **THEN** exit 1 with `nibble.description` and nothing is written
 
 ### Requirement: Diff-ref sides resolve through git
 
@@ -232,6 +253,7 @@ missing required argument). Diagnostics never go to stdout.
 
 `new` and `add` SHALL enforce the authoring budgets — title ≤ 40 words,
 description `overview` ≤ 100 words, description `standard` ≤ 250 words,
+description `eli5` ≤ 150 words,
 nibble count ≤ the plate's budget (7 for `code`/`worktree`, 12 for `range`) —
 rejecting with `cli.budget` unless `--because "<reason>"` is given, which
 stores the reason in the written file's `because` field. The rejection names
@@ -265,3 +287,9 @@ not limited by it; their text budgets apply as to any nibble.
   without `--because`
 - **THEN** it exits 0: the eighth nibble is an answer card, not the
   walkthrough's eighth
+
+#### Scenario: Over-long ELI5 description rejected
+- **WHEN** `add` runs with a 151-word `--description-eli5` and no
+  `--because`
+- **THEN** exit 1 with `cli.budget`, the message naming the ELI5
+  description budget of 150

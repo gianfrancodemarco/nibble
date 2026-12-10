@@ -85,6 +85,7 @@ reader: http://127.0.0.1:52314
 $ nibble add <plate> \
     --title "The [upload handler](@api) no longer resizes anything — the red edge is the window where a thumbnail GET can 404." \
     --description "It stores the original, enqueues a job and returns. The new [resize-worker](@worker) drains the queue." \
+    --description-eli5 "Uploading a photo used to make you wait while the site made the small versions. Now it saves the photo and answers at once, and a [separate helper](@worker) makes them a few seconds later." \
     --visual map.json \
     --ref "diff:src/upload/handler.ts@worktree:8-21 @api store, enqueue, return" \
     --ref "src/worker/resize.ts:1-18 @worker the whole worker"
@@ -132,7 +133,7 @@ The visuals: [examples/map.json](examples/map.json),
 ## Titles and descriptions
 
 Plates and nibbles carry the same text model: a **title** (one level) and an
-optional **description** (two levels, following the dial).
+optional **description** (up to three variants, following the dial).
 
 The title is the claim: one or two sentences of markdown, 40 words or fewer.
 The visual is the evidence; the refs are the proof in the code. Don't
@@ -146,6 +147,23 @@ otherwise (`--description-standard` alone is rejected). Give the plate a
 description when the plate needs framing; give a nibble one when its claim
 needs context the title can't hold. Many nibbles need none — the title and
 the visual carry it.
+
+When the plate will be read by someone who does not know the codebase — a
+product manager, a new hire, another team — or the human asks for it, add
+an **ELI5** variant: `--description-eli5` (≤ 150 words, needs
+`--description`). The reader shows it at the dial's ELI5 position, below
+overview, where the visual draws its overview layer. Write it for a smart
+person who has never seen the code: no function names, file paths or
+jargon, the effect on users or the business before the mechanism, an
+everyday comparison where it helps, one idea per sentence. The CLI refuses
+inline code in it (`nibble.description` / `plate.description`), and a
+nibble without one shows its overview text at ELI5. Link only elements the
+overview draws — a link to a standard-only element goes inert there:
+
+```
+--description "It stores the original, enqueues a job and returns."
+--description-eli5 "When someone uploads a photo, the site now saves it and answers right away. A separate helper makes the small versions a moment later."
+```
 
 Nibble prose can point into the visual: `[phrase](@id)` links the phrase to
 the element with that id: the reader lights one up when the other is
@@ -243,8 +261,10 @@ a ref over the line it vanished from covers it.
 ## Layer the detail (the dial)
 
 The reader has a detail dial: **overview** for a skim, **standard** for the
-full picture (plates open at standard; `d` flips it). Both levels live on the
-same canvas — nothing moves, the overview just draws less.
+full picture (plates open at standard; `d` turns it), and **ELI5** below
+overview when the plate carries ELI5 text. All levels live on the same
+canvas — nothing moves, the overview just draws less, and ELI5 draws the
+overview with everyday words beside it.
 
 You author the layers with one optional field: `"level": "standard"` on a map
 node or edge, a sequence step, or a timeline lane or event marks it

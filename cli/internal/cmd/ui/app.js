@@ -157,18 +157,29 @@ const DIAL_DEFAULT = "standard";
 function dialToggle(level) {
     return level === "standard" ? "overview" : "standard";
 }
+// dialNext: what `d` turns to — eli5 → overview → standard → eli5 when the
+// plate has ELI5 text, overview ↔ standard otherwise.
+function dialNext(level, eli5On) {
+    if (!eli5On)
+        return dialToggle(level === "eli5" ? "standard" : level);
+    return level === "standard" ? "eli5" : level === "eli5" ? "overview" : "standard";
+}
 // visibleAt: is an element with this `level` hint drawn at the dial level?
 // Absent means overview — drawn everywhere.
 function visibleAt(level, elLevel) {
     return level === "standard" || elLevel === undefined;
 }
-// descriptionAt picks the description variant for a dial level. Fallback is
-// downward only: standard falls back to overview; the overview never shows
-// the long text. Null means nothing to show.
+// descriptionAt picks the description variant for a dial level. Standard and
+// eli5 fall back to the overview; the overview never shows another variant.
+// Null means nothing to show.
 function descriptionAt(d, level) {
     if (!d)
         return null;
-    return level === "standard" ? d.standard ?? d.overview : d.overview;
+    if (level === "standard")
+        return d.standard ?? d.overview;
+    if (level === "eli5")
+        return d.eli5 ?? d.overview;
+    return d.overview;
 }
 // --- visited dependents: session state, never persisted, never posted ---
 // One set for the whole session: the same element id on two nibbles is the
@@ -2510,6 +2521,11 @@ function zoomKeyDelta(key) {
         return 0;
     return null;
 }
+// hasELI5: does the plate carry any ELI5 text — on its header or on any
+// nibble? The dial shows its eli5 position only then.
+function hasELI5(header, nibbles) {
+    return !!header?.eli5 || nibbles.some((nb) => !!nb.description?.eli5);
+}
 // The code drawer's fold model: the drawer holds a whole file but shows
 // only its open ranges — at first the context window the server reports
 // (`shown`) — and folds the rest into rows that name how many lines they
@@ -2827,6 +2843,7 @@ function render() {
     closeDrawer(); // the strip rebuild would destroy a drawer left in a card
     $("#plate-title").textContent = plate.title;
     $("#plate-meta").textContent = `${aboutLabel(plate)} · ${plate.head_sha.slice(0, 7)}`;
+    syncELI5Dial();
     const plateDesc = descriptionAt(plate.description, dialLevel);
     $("#plate-desc").hidden = plateDesc === null;
     $("#plate-desc-text").innerHTML = plateDesc === null ? "" : mdLite(plateDesc);
@@ -2899,6 +2916,16 @@ function setDial(level) {
         b.classList.toggle("on", b.dataset.level === level);
     });
     render(); // redraw in place: layout is computed from the full document
+}
+// syncELI5Dial: the eli5 position exists only on a plate with ELI5 text; a
+// plate without it (or one that lost it) reads at overview instead.
+function syncELI5Dial() {
+    const on = !!plate && hasELI5(plate.description, plate.nibbles);
+    document.querySelectorAll('.dial-pos[data-level="eli5"]').forEach((b) => { b.hidden = !on; });
+    if (!on && dialLevel === "eli5") {
+        dialLevel = "overview";
+        document.querySelectorAll(".dial-pos").forEach((b) => b.classList.toggle("on", b.dataset.level === dialLevel));
+    }
 }
 // --- camera: an animated transform, never a navigation ---
 // currentTarget: what a comment pins to right now — the selected element on
@@ -4027,7 +4054,7 @@ document.addEventListener("keydown", (e) => {
             body.dispatchEvent(new CustomEvent("zoomvisual", { detail: { delta: zoom } }));
     }
     if (key === "d")
-        setDial(dialToggle(dialLevel));
+        setDial(dialNext(dialLevel, !!plate && hasELI5(plate.description, plate.nibbles)));
     if (key === "c") {
         e.preventDefault(); // or the c itself lands in the focused textarea
         focusComposer();

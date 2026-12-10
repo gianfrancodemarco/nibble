@@ -41,8 +41,10 @@ const usage = `nibble — agent explanations you can poke
 
 usage:
   nibble new   --title <t> [--description <md>] [--description-standard <md>]
+               [--description-eli5 <md>]
                [--about code|worktree|<base>..<head>] [--json]
   nibble add   <plate> --title <md> [--description <md>] [--description-standard <md>]
+               [--description-eli5 <md>]
                --visual <file.json> [--ref <ref>]... [--because <reason>]
                [--answers <comment-id>] [--json]
   nibble done  <plate> [--json]

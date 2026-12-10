@@ -22,6 +22,7 @@ func RunNew(ctx Ctx, args []string) int {
 	title := fs.String("title", "", "plate title (required)")
 	description := fs.String("description", "", "overview description (markdown, ≤100 words)")
 	descStandard := fs.String("description-standard", "", "standard-level description (markdown, ≤250 words)")
+	descELI5 := fs.String("description-eli5", "", "ELI5 description for a reader who does not know the codebase (markdown, no code, ≤150 words)")
 	because := fs.String("because", "", "reason for exceeding a budget")
 	about := fs.String("about", "code", "code | worktree | <base>..<head>")
 	jsonOut := fs.Bool("json", false, "machine output")
@@ -32,12 +33,12 @@ func RunNew(ctx Ctx, args []string) int {
 		fmt.Fprintln(ctx.Stderr, "nibble new: --title is required")
 		return 2
 	}
-	desc, err := descriptionValue(*description, *descStandard, "plate.description")
+	desc, err := descriptionValue(*description, *descStandard, *descELI5, "plate.description")
 	if err != nil {
 		return fail(ctx, *jsonOut, err)
 	}
 	if *because == "" {
-		if err := checkDescriptionBudgets(*description, *descStandard); err != nil {
+		if err := checkDescriptionBudgets(*description, *descStandard, *descELI5); err != nil {
 			return fail(ctx, *jsonOut, err)
 		}
 	}

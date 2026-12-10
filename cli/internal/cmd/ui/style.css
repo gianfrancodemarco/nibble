@@ -189,6 +189,7 @@ kbd {
 }
 .dial-pos:hover { color: var(--ink); }
 .dial-pos.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm); }
+.dial-pos[hidden] { display: none; }
 
 /* levelled descriptions: the plate's under the header — one line, folded,
    so the dial never changes the canvas height — a nibble's on its card */
@@ -722,6 +723,8 @@ kbd {
 #dock-count { min-width: 46px; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 #dock-dial { margin-right: 4px; }
 #dock-dial .dial-pos { padding: 7px 11px; font-size: 13px; }
+/* three positions still fit a 390 px dock */
+#dock-dial:has(.dial-pos[data-level="eli5"]:not([hidden])) .dial-pos { padding: 7px 8px; font-size: 12.5px; }
 #dock-chat .rcount { position: absolute; top: 3px; right: 0; }
 #dock-chat .pulse { position: absolute; top: 8px; left: 8px; }
 

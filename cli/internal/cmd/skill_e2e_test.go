@@ -83,6 +83,10 @@ func TestSkillTranscript(t *testing.T) {
 	if len(p.Nibbles) != 4 || p.Open {
 		t.Fatalf("plate has %d nibbles, open=%v; want 4 sealed", len(p.Nibbles), p.Open)
 	}
+	// the worked example teaches the ELI5 variant by carrying one
+	if d := p.Nibbles[0].Description; d == nil || d.ELI5 == "" {
+		t.Fatalf("the transcript's first nibble should carry an eli5 description, got %+v", d)
+	}
 }
 
 // transcriptCommands pulls every `$ nibble ...` command (with backslash

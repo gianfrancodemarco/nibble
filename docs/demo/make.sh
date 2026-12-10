@@ -26,11 +26,13 @@ cd "$WORK/shop"
 
 PLATE=$("$BIN" new --title "Why checkout slows down every hour" --about code \
   --description "Checkout p99 jumps to 4.2 s on the hour. The cause is one flat cache TTL." \
-  --description-standard "Every cached price expires exactly 3600 s after it was warmed, so all 41 keys die together at the top of the hour and every miss races to Postgres at once, saturating the 20-connection pool. Jittering the TTL spreads the expiries over ten minutes and the spike becomes a plateau.")
+  --description-standard "Every cached price expires exactly 3600 s after it was warmed, so all 41 keys die together at the top of the hour and every miss races to Postgres at once, saturating the 20-connection pool. Jittering the TTL spreads the expiries over ten minutes and the spike becomes a plateau." \
+  --description-eli5 "Once an hour, paying at checkout gets slow for a few seconds. The shop remembers prices so it does not have to look them up every time, but it forgets all of them at the same moment. Then everyone's prices are looked up at once, and the queue backs up. Letting each price expire at a slightly different time fixes it.")
 
 "$BIN" add "$PLATE" \
   --title "One \`getPrice\` call touches three things; the **cache** is where the trouble starts." \
   --description "The [cache](@cache) sits between checkout and [Postgres](@db); misses go straight through." \
+  --description-eli5 "The shop keeps a [short-term memory](@cache) of prices, so most of the time it does not have to ask the [main records](@db). When the memory has nothing, the request goes to the main records, which can only serve 20 at a time." \
   --description-standard "[checkout-api](@checkout) calls getPrice per item. A hit returns from memory; a miss runs a SELECT through the shared [pool](@db). The pool has 20 connections, so correlated misses are the only way this picture hurts — which is exactly what synchronized expiry produces." \
   --visual "$ROOT/docs/demo/visuals/map.json" \
   --ref "src/api/checkout.ts:3-9 @checkout the endpoint" \
@@ -44,6 +46,8 @@ PLATE=$("$BIN" new --title "Why checkout slows down every hour" --about code \
 
 "$BIN" add "$PLATE" \
   --title "Every cached price expires **on the hour**, so every miss hits Postgres in the same second." \
+  --description "One flat TTL lines every expiry up on the hour." \
+  --description-eli5 "Every remembered price has the same shelf life, so they all go off at the same minute, like milk bought on the same day." \
   --visual "$ROOT/docs/demo/visuals/timeline.json" \
   --ref "src/cache/prices.ts:6-7 @expiry the flat ttl"
 
