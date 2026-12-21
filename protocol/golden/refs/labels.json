@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "note": "the file's name",
+      "path": "src/worker/resize.ts", "lines": ["export async function drain(queue: Queue) {"],
+      "label": "resize.ts", "match": true
+    },
+    {
+      "note": "the file's name without its extension, at word boundaries",
+      "path": "src/worker/resize.ts", "lines": ["export async function drain(queue: Queue) {"],
+      "label": "resize worker", "match": true
+    },
+    {
+      "note": "the stem inside a longer word is not the file's name",
+      "path": "src/worker/resize.ts", "lines": ["export async function drain(queue: Queue) {"],
+      "label": "resizer", "match": false
+    },
+    {
+      "note": "an identifier from the lines",
+      "path": "src/upload/handler.ts", "lines": ["  await queue.enqueue({ id, sizes: SIZES });"],
+      "label": "enqueue {id, sizes}", "match": true
+    },
+    {
+      "note": "identifiers match case-sensitively",
+      "path": "src/cache/prices.ts", "lines": ["export function getPrice(sku: string) {"],
+      "label": "GetPrice", "match": false
+    },
+    {
+      "note": "a keyword is not a name",
+      "path": "src/cache/prices.ts", "lines": ["  return cached;"],
+      "label": "return value", "match": false
+    },
+    {
+      "note": "a token under 3 characters is not a name",
+      "path": "src/db/pool.ts", "lines": ["const db = new Pool({ max: 20 });"],
+      "label": "db layer", "match": false
+    },
+    {
+      "note": "a directory name is not the file's name",
+      "path": "src/upload/handler.ts", "lines": ["export async function handleUpload(req: Request) {"],
+      "label": "upload-api", "match": false
+    },
+    {
+      "note": "a dotted call names its identifiers",
+      "path": "src/db/pool.ts", "lines": ["const pool = new Pool({ max: 20 });"],
+      "label": "pool.query", "match": true
+    }
+  ]
+}

@@ -84,7 +84,7 @@ reader: http://127.0.0.1:52314
 
 $ nibble add <plate> \
     --title "The [upload handler](@api) no longer resizes anything — the red edge is the window where a thumbnail GET can 404." \
-    --description "It stores the original, enqueues a job and returns. The new [resize-worker](@worker) drains the queue." \
+    --description "It stores the original, enqueues a job and returns. The new [worker](@worker) drains the queue." \
     --description-eli5 "Uploading a photo used to make you wait while the site made the small versions. Now it saves the photo and answers at once, and a [separate helper](@worker) makes them a few seconds later." \
     --visual map.json \
     --ref "diff:src/upload/handler.ts@worktree:8-21 @api store, enqueue, return" \
@@ -158,7 +158,10 @@ jargon, the effect on users or the business before the mechanism, an
 everyday comparison where it helps, one idea per sentence. The CLI refuses
 inline code in it (`nibble.description` / `plate.description`), and a
 nibble without one shows its overview text at ELI5. Link only elements the
-overview draws — a link to a standard-only element goes inert there:
+overview draws — a link to a standard-only element goes inert there. The
+visual's labels stay the code's real names at ELI5 too; the ELI5 text is
+what translates them, so link an element by its role in plain words ("a
+[separate helper](@worker)") rather than renaming it:
 
 ```
 --description "It stores the original, enqueues a job and returns."
@@ -183,6 +186,24 @@ Every nibble needs exactly one visual. Pick by what the reader must see:
   the one node the nibble is about, edge `style` to mean something: `flow`
   for the normal path, `miss` for the failure or gap, `weak` for incidental.
   See [examples/map.json](examples/map.json).
+
+Label a node, actor or step that stands for code with the code's own name
+— the file or the function — and put its role, in plain words, in `detail`:
+
+```json
+{ "id": "worker", "label": "resize.ts", "detail": "drains the resize queue" }
+```
+
+not `"label": "resize-worker"` with the path hidden in `detail`. A reader
+who sees `resize.ts` can open it and grep for it; a name you made up they
+have to decode. The CLI holds you to it: an element a `--ref` anchors to
+must carry a real name from that ref — the file's name (`resize.ts` or
+`resize`) or an identifier in the referenced lines (`enqueue`,
+`getPrice`), spelled as the code spells it — or the add is rejected with
+`ref.anchor.label`, listing the names it would accept. Elements nothing
+anchors to (`browser`, `object store`, a third-party service) keep any
+label. Timeline lanes, events and states, and compare sides, name behaviour
+or a scenario rather than code, and are not checked even when anchored.
 - **sequence** — one interaction over time: actors and ordered steps.
   `kind` per step: `call`, `return`, `async`. `alt` labels a branch
   ("over 25 MB"). See [examples/sequence.json](examples/sequence.json).
@@ -300,7 +321,9 @@ node id, a sequence step or actor id, a timeline lane, event or state name,
 or `before`/`after` on a compare. An anchored element becomes clickable —
 the reader lands on your lines. Anchor every element you make a claim about.
 Refs are validated at `add` time against the real file, so a wrong path or
-range fails fast instead of shipping a broken link.
+range fails fast instead of shipping a broken link — and an anchored map
+node, actor or step must be labelled with a real name from the ref it
+anchors (`ref.anchor.label` otherwise; see "Choosing the visual").
 
 ## Budgets
 
@@ -333,6 +356,22 @@ error ref.range.beyond-eof: src/worker/resize.ts has 18 lines, ref ends at 80
 
 $ nibble add <plate> --title "..." --visual map.json \
     --ref "src/worker/resize.ts:1-18 @worker the whole worker"
+✓ n1
+```
+
+A label the code does not contain is the same shape — the message lists
+the names it would take; relabel with one and keep the role in `detail`:
+
+```
+$ nibble add <plate> --title "..." --visual map.json \
+    --ref "diff:src/upload/handler.ts@worktree:8-21 @api store, enqueue, return"
+error ref.anchor.label: element "api" is labelled "upload-api", a name its
+  code does not contain: label it with a real name from the ref, one of
+  handler.ts, handler, handleUpload, req, Request, original, store, put
+
+# map.json: { "id": "api", "label": "handler.ts", "detail": "the upload endpoint" }
+$ nibble add <plate> --title "..." --visual map.json \
+    --ref "diff:src/upload/handler.ts@worktree:8-21 @api store, enqueue, return"
 ✓ n1
 ```
 

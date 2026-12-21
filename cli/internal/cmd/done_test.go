@@ -85,7 +85,7 @@ func TestDoneWritesLedger(t *testing.T) {
 		ctx, plate := newTestPlate(t, repo, "--about", "worktree")
 		visual := writeFile(t, t.TempDir(), "map.json", testMap)
 		code, _, errb := run(t, ctx, "add", plate, "--title", "c", "--visual", visual,
-			"--ref", "src/pool.ts:1 @cache the pool bump")
+			"--ref", "src/pool.ts:1 @db the pool bump")
 		if code != 0 {
 			t.Fatal(errb)
 		}
@@ -133,7 +133,7 @@ func TestDoneWritesLedger(t *testing.T) {
 		ctx, plate := newTestPlate(t, repo, "--about", "main..feat")
 		visual := writeFile(t, t.TempDir(), "map.json", testMap)
 		code, _, errb := run(t, ctx, "add", plate, "--title", "c", "--visual", visual,
-			"--ref", "diff:src/prices.ts@main..feat#head:3 @cache the jitter line")
+			"--ref", "diff:src/prices.ts@main..feat#head:3-4 @cache the jitter line")
 		if code != 0 {
 			t.Fatal(errb)
 		}
@@ -240,7 +240,7 @@ func TestDoneCheck(t *testing.T) {
 
 		// The plate is still open: cover the reported hunk, then seal.
 		if code, _, errb := run(t, ctx, "add", plate, "--title", "c2", "--visual", visual,
-			"--ref", "src/pool.ts:1 @cache the pool bump"); code != 0 {
+			"--ref", "src/pool.ts:1 @db the pool bump"); code != 0 {
 			t.Fatalf("add after check: %s", errb)
 		}
 		if code, _, errb := run(t, ctx, "done", plate); code != 0 {

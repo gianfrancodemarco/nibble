@@ -3,9 +3,9 @@
   "title": "What a checkout touches",
   "nodes": [
     { "id": "web", "label": "web", "tier": "edge", "level": "standard" },
-    { "id": "checkout", "label": "checkout-api", "tier": "service", "focus": true, "detail": "the endpoint under review" },
-    { "id": "cache", "label": "price cache", "tier": "service", "group": "pricing" },
-    { "id": "db", "label": "postgres pool", "tier": "data" }
+    { "id": "checkout", "label": "checkout.ts", "tier": "service", "focus": true, "detail": "the endpoint under review" },
+    { "id": "cache", "label": "prices.ts", "tier": "service", "group": "pricing", "detail": "the price cache, read-through" },
+    { "id": "db", "label": "pool.ts", "tier": "data", "detail": "the shared Postgres pool, max 20" }
   ],
   "edges": [
     { "from": "web", "to": "checkout", "label": "POST /checkout", "style": "flow", "level": "standard" },

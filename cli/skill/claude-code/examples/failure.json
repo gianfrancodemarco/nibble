@@ -3,7 +3,7 @@
   "title": "When the enqueue fails",
   "actors": [
     { "id": "client", "label": "browser" },
-    { "id": "api", "label": "upload-api" },
+    { "id": "api", "label": "handler.ts" },
     { "id": "s3", "label": "object store" },
     { "id": "queue", "label": "resize queue" }
   ],

@@ -161,6 +161,9 @@ func RunAdd(ctx Ctx, args []string) int {
 		return fail(ctx, *jsonOut, err)
 	}
 	var stored []protocol.NibbleRef
+	// The real names each anchored element may be labelled with, gathered
+	// from every ref that anchors to it while the lines are in hand.
+	names := map[string]protocol.LabelNames{}
 	for _, raw := range refs {
 		ref, err := protocol.ParseRef(raw)
 		if err != nil {
@@ -176,6 +179,12 @@ func RunAdd(ctx Ctx, args []string) int {
 		if ref.Anchor != "" && !slices.Contains(anchors, ref.Anchor) {
 			return fail(ctx, *jsonOut, errf("ref.anchor.dangling", "ref %q: no element %q in this nibble's visual", raw, ref.Anchor))
 		}
+		if ref.Anchor != "" {
+			offered := protocol.LabelCandidates(ref.Path, content.Lines[ref.Start-1:ref.End])
+			have := names[ref.Anchor]
+			have.Merge(offered)
+			names[ref.Anchor] = have
+		}
 		fp, err := protocol.NewFingerprint(content, ref.Start, ref.End)
 		if err != nil {
 			return fail(ctx, *jsonOut, err)
@@ -184,6 +193,19 @@ func RunAdd(ctx Ctx, args []string) int {
 			Ref: raw, FP: fp.Sum, Lines: fp.Lines,
 			CtxBefore: fp.CtxBefore, CtxAfter: fp.CtxAfter,
 		})
+	}
+
+	// An anchored node, actor or step must be labelled with a real name
+	// from its refs; checked last so a bad ref fails with its own code first.
+	labels := protocol.AnchorLabels(visualRaw)
+	for _, id := range anchors {
+		label, checked := labels[id]
+		offered, anchored := names[id]
+		if checked && anchored {
+			if err := protocol.CheckAnchoredLabel(id, label, offered); err != nil {
+				return fail(ctx, *jsonOut, err)
+			}
+		}
 	}
 
 	// Budgets, override with a stated reason.

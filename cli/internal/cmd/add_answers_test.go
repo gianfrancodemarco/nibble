@@ -123,3 +123,25 @@ func TestAddAnswerCardRejections(t *testing.T) {
 		t.Fatalf("answers on open plate: exit %d, %s", code, errb)
 	}
 }
+
+func TestAddAnswerCardAnchoredLabel(t *testing.T) {
+	_, ctx, plate, _ := sealedWithReview(t, 2, "--about", "worktree")
+	done := readFileString(t, filepath.Join(plate, "done"))
+	ledger := readFileString(t, filepath.Join(plate, "ledger.json"))
+
+	// node "cache" relabelled with a name src/pool.ts:1 does not contain
+	madeUp := writeFile(t, t.TempDir(), "madeup.json",
+		`{"kind":"map","title":"t","nodes":[{"id":"cache","label":"price memory"}]}`)
+	code, _, errb := run(t, ctx, "add", plate, "--title", "card", "--visual", madeUp,
+		"--answers", "2.1", "--ref", "src/pool.ts:1 @cache the pool")
+	if code != 1 || !strings.Contains(errb, "ref.anchor.label") {
+		t.Fatalf("exit = %d, stderr = %q, want ref.anchor.label", code, errb)
+	}
+	if _, err := os.Stat(filepath.Join(plate, "n3.json")); err == nil {
+		t.Fatal("rejected answer card must not be written")
+	}
+	if readFileString(t, filepath.Join(plate, "done")) != done ||
+		readFileString(t, filepath.Join(plate, "ledger.json")) != ledger {
+		t.Fatal("done and ledger.json must be unchanged")
+	}
+}

@@ -46,7 +46,9 @@ func longFixture(t *testing.T) (repo, plate string, ts *httptest.Server) {
 	writeFile(t, repo, "src/long.ts", strings.Join(numberedLines(200), "\n")+"\n")
 	gitIn(t, repo, "add", "src/long.ts")
 	gitIn(t, repo, "commit", "-q", "-m", "long")
-	visual := writeFile(t, t.TempDir(), "map.json", testMap)
+	// the anchored node names the file its ref points at
+	visual := writeFile(t, t.TempDir(), "map.json",
+		`{"kind":"map","title":"what getPrice touches","nodes":[{"id":"cache","label":"long.ts"},{"id":"db","label":"pool.ts"}],"edges":[{"from":"cache","to":"db"}]}`)
 	ctx := Ctx{Dir: repo, Home: t.TempDir()}
 	code, out, errb := run(t, ctx, "new", "--title", "t")
 	if code != 0 {
@@ -201,7 +203,7 @@ func ledgerLongFixture(t *testing.T) *httptest.Server {
 	}
 	plate := strings.TrimSpace(out)
 	if code, _, errb := run(t, ctx, "add", plate, "--title", "c", "--visual", visual,
-		"--ref", "src/pool.ts:1 @cache the pool"); code != 0 {
+		"--ref", "src/pool.ts:1 @db the pool"); code != 0 {
 		t.Fatalf("add: %s", errb)
 	}
 	if code, _, errb := run(t, ctx, "done", plate); code != 0 {

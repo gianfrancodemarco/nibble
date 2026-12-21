@@ -2,13 +2,13 @@
   "kind": "map",
   "title": "The blast radius of moving resize off the request",
   "nodes": [
-    { "id": "handler", "label": "upload handler", "detail": "src/upload/handler.ts — stores, enqueues, returns", "ring": "changed", "focus": true },
-    { "id": "worker", "label": "resize-worker", "detail": "src/worker/resize.ts — new in this PR", "ring": "changed" },
+    { "id": "handler", "label": "handler.ts", "detail": "the upload endpoint: stores, enqueues, returns", "ring": "changed", "focus": true },
+    { "id": "worker", "label": "resize.ts", "detail": "new in this PR: drains the resize queue", "ring": "changed" },
     { "id": "gallery", "label": "gallery uploader", "detail": "calls POST /images", "ring": "dependent", "group": "callers" },
     { "id": "avatar", "label": "avatar form", "detail": "calls POST /images", "ring": "dependent", "group": "callers" },
     { "id": "e2e", "label": "upload.e2e.ts", "detail": "asserts thumbnails exist right after the 201", "ring": "dependent", "group": "tests" },
     { "id": "unit", "label": "handler.test.ts", "detail": "mocks the old inline resize", "ring": "dependent", "group": "tests", "level": "standard" },
-    { "id": "queuecfg", "label": "queue config", "detail": "deploy/queues.yaml — the new queue must exist", "ring": "dependent", "group": "configs" },
+    { "id": "queuecfg", "label": "queues.yaml", "detail": "deploy config: the new queue must exist", "ring": "dependent", "group": "configs" },
     { "id": "auth", "label": "auth-api", "detail": "untouched by this PR", "ring": "rest" },
     { "id": "billing", "label": "billing", "ring": "rest" }
   ],

@@ -71,7 +71,10 @@ add to the walkthrough or seal first). The removed `--caption` flag SHALL be
 a usage error (exit 2) whose message names `--title`.
 `--description-standard` or `--description-eli5` without `--description`
 SHALL be rejected (`nibble.description`), and so SHALL an ELI5 variant
-carrying a code span. On any rejection nothing is written, the error code
+carrying a code span. A map node, sequence actor or sequence step that a
+`--ref` anchors to SHALL carry a real name from its refs in its label
+(`ref.anchor.label` otherwise), for walkthrough nibbles and answer cards
+alike. On any rejection nothing is written, the error code
 and a fix-it message go to stderr (or structured `--json`), and the exit
 code is 1.
 
@@ -123,6 +126,22 @@ code is 1.
 #### Scenario: ELI5 variant with a code span refused
 - **WHEN** `add` runs with ``--description-eli5 "the `cache` is cold"``
 - **THEN** exit 1 with `nibble.description` and nothing is written
+
+#### Scenario: Made-up anchored label refused
+- **WHEN** `add` runs with a map whose node `api` is labelled `upload-api`
+  and `--ref "src/upload/handler.ts:8-21 @api"`, and `upload-api` names
+  nothing in that file or those lines
+- **THEN** exit 1 with `ref.anchor.label`, the message listing real names
+  from the ref such as `handler.ts`, and nothing is written
+
+#### Scenario: Real-named anchored label accepted
+- **WHEN** the same `add` runs with the node labelled `handler.ts`
+- **THEN** it exits 0 and the nibble is written
+
+#### Scenario: Answer card held to the same rule
+- **WHEN** `add --answers 2.1` runs on a sealed plate with an anchored node
+  whose label names nothing in its ref
+- **THEN** exit 1 with `ref.anchor.label` and nothing is written
 
 ### Requirement: Diff-ref sides resolve through git
 

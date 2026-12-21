@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gianfrancodemarco/nibble/cli/skill"
 	"github.com/gianfrancodemarco/nibble/cli/internal/protocol"
+	"github.com/gianfrancodemarco/nibble/cli/skill"
 )
 
 // The embedded Claude Code skill is a complete package: SKILL.md plus at
@@ -44,5 +44,39 @@ func TestSkillPackageComplete(t *testing.T) {
 		if !seen {
 			t.Errorf("no example visual of kind %q in the skill package", k)
 		}
+	}
+}
+
+// The skill teaches that anchored labels are the code's own names: the rule,
+// its error, what is exempt, that ELI5 keeps them, and the corrected retry.
+func TestSkillTeachesRealNames(t *testing.T) {
+	raw, err := fs.ReadFile(skill.FS, "claude-code/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := string(raw)
+	wants := []string{
+		"ref.anchor.label",
+		`"label": "resize.ts"`,                // a real-named node in the visual section
+		`"detail": "drains the resize queue"`, // its role in plain words
+		"Timeline lanes",                      // what is exempt
+		"ELI5",                                // labels stay real at every level
+	}
+	for _, w := range wants {
+		if !strings.Contains(md, w) {
+			t.Errorf("SKILL.md does not mention %q", w)
+		}
+	}
+	// the rejection section shows the error and the relabelled retry
+	i := strings.Index(md, "## When a command rejects")
+	if i < 0 {
+		t.Fatal("no rejection section")
+	}
+	section := md[i:]
+	if j := strings.Index(section, "\n## "); j > 0 {
+		section = section[:j]
+	}
+	if !strings.Contains(section, `labelled "upload-api"`) || !strings.Contains(section, `"label": "handler.ts"`) {
+		t.Errorf("rejection section should show a ref.anchor.label rejection and the retry relabelled handler.ts:\n%s", section)
 	}
 }

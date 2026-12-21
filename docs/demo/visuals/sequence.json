@@ -3,9 +3,9 @@
   "title": "One checkout, end to end",
   "actors": [
     { "id": "web", "label": "web" },
-    { "id": "api", "label": "checkout-api" },
-    { "id": "cache", "label": "price cache" },
-    { "id": "db", "label": "postgres" }
+    { "id": "api", "label": "checkout.ts" },
+    { "id": "cache", "label": "prices.ts" },
+    { "id": "db", "label": "pool.ts" }
   ],
   "steps": [
     { "id": "s1", "from": "web", "to": "api", "label": "POST /checkout", "kind": "call" },

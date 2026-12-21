@@ -3,9 +3,9 @@
   "title": "What an image upload touches",
   "nodes": [
     { "id": "client", "label": "browser", "tier": "edge" },
-    { "id": "api", "label": "upload-api", "detail": "src/upload/handler.ts", "tier": "service", "group": "upload" },
+    { "id": "api", "label": "handler.ts", "detail": "the upload endpoint: stores, enqueues, returns", "tier": "service", "group": "upload" },
     { "id": "queue", "label": "resize queue", "detail": "new in this PR", "tier": "data", "group": "upload", "focus": true },
-    { "id": "worker", "label": "resize-worker", "detail": "src/worker/resize.ts", "tier": "service", "group": "upload" },
+    { "id": "worker", "label": "resize.ts", "detail": "drains the resize queue", "tier": "service", "group": "upload" },
     { "id": "s3", "label": "object store", "detail": "originals + 3 sizes", "tier": "data" }
   ],
   "edges": [

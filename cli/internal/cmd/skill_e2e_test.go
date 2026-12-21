@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gianfrancodemarco/nibble/cli/skill"
 	"github.com/gianfrancodemarco/nibble/cli/internal/protocol"
+	"github.com/gianfrancodemarco/nibble/cli/skill"
 )
 
 // TestSkillTranscript executes the command sequence SKILL.md shows under
@@ -191,13 +191,44 @@ func skillRepo(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
+	// handler.ts has a real body, so the transcript's labels name real
+	// identifiers (enqueue on lines 15-19); only line 1 differs between the
+	// two versions, so the PR's diff is the one hunk the transcript shows.
+	writeHandler := func(header string) {
+		t.Helper()
+		body := []string{header}
+		for i := 2; i <= 7; i++ {
+			body = append(body, fmt.Sprintf("// line %d", i))
+		}
+		body = append(body,
+			"export async function handleUpload(req: Request) {", // 8
+			"  const original = await store.put(req.body);",
+			"  const id = original.id;",
+			"  // line 11", "  // line 12", "  // line 13", "  // line 14",
+			"  try {", // 15
+			"    await queue.enqueue({ id, sizes: SIZES });",
+			"  } catch (err) {",
+			"    throw err;",
+			"  }", // 19
+			"  return { id, thumbnails: urlsFor(id) };",
+			"}", // 21
+			"// line 22", "// line 23", "// line 24",
+		)
+		full := filepath.Join(dir, "src/upload/handler.ts")
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(strings.Join(body, "\n")+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	git("init", "-q", "-b", "main")
-	write("src/upload/handler.ts", 24, "// upload handler, resizing inline")
+	writeHandler("// upload handler, resizing inline")
 	write("src/worker/resize.ts", 18, "// resize worker")
 	git("add", ".")
 	git("commit", "-q", "-m", "before")
 	// The PR under review: the handler now stores, enqueues and returns.
-	write("src/upload/handler.ts", 24, "// upload handler: store, enqueue, return")
+	writeHandler("// upload handler: store, enqueue, return")
 	return dir
 }
 
