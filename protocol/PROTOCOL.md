@@ -224,6 +224,32 @@ write time a ref is verified against the file it names: the file must exist
 and the range must lie within it — a running agent gets a machine-readable
 error and can correct itself.
 
+### Anchored labels name the code
+
+A ref that anchors to a **map node, sequence actor or sequence step** is
+the agent claiming *these lines are that element*, so the element's label
+must contain a real name from the ref (`ref.anchor.label` otherwise):
+
+- the referenced file's name, with or without its extension, at identifier
+  boundaries — `resize.ts`, `resize worker` and `resize` all name
+  `src/worker/resize.ts`; `resizer` does not, and neither does a directory
+  (`upload-api` does not name `src/upload/handler.ts`);
+- or an identifier token of the label that appears in the referenced lines,
+  spelled as the code spells it (`getPrice`, not `GetPrice`). Tokens under
+  3 characters and common language keywords (`return`, `func`, `const`,
+  `class`, …) are not names.
+
+When several refs anchor to one element, a name from any of them is
+enough. Elements no ref anchors to keep any label (`browser`, `object
+store`). Timeline lanes, events and states, compare sides and the nodes of a
+map nested in a compare are exempt even when anchored: they name behaviour
+or a scenario, not a piece of code. The rejection names the element, quotes
+its label and lists the file names and up to six identifiers the ref
+offers. The rule is checked **only at write time**, when the lines are at
+hand; a stored plate keeps hashes, not code, so reading one never re-checks
+labels and plates written before the rule stay valid. Fixtures:
+[`golden/refs/labels.json`](golden/refs/labels.json).
+
 ### Stored form
 
 ```json
@@ -328,6 +354,7 @@ can return:
 | `ref.range.beyond-eof` | range ends past the file's last line (count reported) |
 | `ref.diff.side-missing` | named diff side does not contain the path |
 | `ref.anchor.dangling` | `@anchor` names no element in the nibble's visual |
+| `ref.anchor.label` | an anchored map node, sequence actor or step is labelled with a name its ref's file and lines do not contain (write time only; candidates listed) |
 | `ref.fp.invalid` | stored fingerprint is not `fp1:<64 hex>` (or a bad line hash) |
 | `visual.kind.unknown` | not a v1 kind |
 | `visual.field.unknown` | unknown field (usually a presentation knob) |

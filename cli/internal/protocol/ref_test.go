@@ -3,6 +3,7 @@ package protocol
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -76,6 +77,10 @@ type grammarVector struct {
 
 func init() {
 	runners["refs"] = func(t *testing.T, path string) {
+		if filepath.Base(path) == "labels.json" {
+			runLabelVectors(t, path)
+			return
+		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

@@ -546,7 +546,7 @@ func degradedFixture(t *testing.T) (plate, root string) {
 			"--ref", "src/prices.ts:3-4 @cache"},
 		{"add", plate, "--title", "needs git", "--visual", visual,
 			"--ref", "diff:src/pool.ts@main..feat#head:1",
-			"--ref", "diff:src/prices.ts@worktree:3 @db"},
+			"--ref", "diff:src/prices.ts@worktree:3-4 @cache"},
 	}
 	for _, a := range adds {
 		if code, _, errb := run(t, ctx, a...); code != 0 {
@@ -687,7 +687,7 @@ func ledgeredFixture(t *testing.T) (repo, plate string) {
 	}
 	plate = strings.TrimSpace(out)
 	if code, _, errb := run(t, ctx, "add", plate, "--title", "c", "--visual", visual,
-		"--ref", "src/pool.ts:1 @cache the pool"); code != 0 {
+		"--ref", "src/pool.ts:1 @db the pool"); code != 0 {
 		t.Fatalf("add: %s", errb)
 	}
 	if code, _, errb := run(t, ctx, "done", plate); code != 0 {
@@ -823,7 +823,7 @@ func TestAPILedgerFileSegments(t *testing.T) {
 	}
 	plate := strings.TrimSpace(out)
 	if code, _, errb := run(t, ctx, "add", plate, "--title", "c", "--visual", visual,
-		"--ref", "src/pool.ts:1 @cache the pool"); code != 0 {
+		"--ref", "src/pool.ts:1 @db the pool"); code != 0 {
 		t.Fatalf("add: %s", errb)
 	}
 	if code, _, errb := run(t, ctx, "done", plate); code != 0 {

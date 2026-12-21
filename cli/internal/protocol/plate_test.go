@@ -356,3 +356,18 @@ func TestPlateLedger(t *testing.T) {
 		t.Fatalf("diff plate without ledger: p.Ledger=%v err=%v", p.Ledger, err)
 	}
 }
+
+// A plate written before the anchored-label rule keeps reading: the rule is
+// checked only at write time, when the lines are at hand.
+func TestParsePlateDoesNotRecheckLabels(t *testing.T) {
+	zeros := strings.Repeat("0", 64)
+	nibble := `{"title":"c","visual":{"kind":"map","title":"m","nodes":[{"id":"api","label":"checkout-api"}]},` +
+		`"refs":[{"ref":"src/api/checkout.ts:3-9 @api the endpoint","fp":"fp1:` + zeros + `","lines":["` + zeros + `"]}]}`
+	p, err := ParsePlate(writePlate(t, testHeader, nibble))
+	if err != nil {
+		t.Fatalf("ParsePlate: %v", err)
+	}
+	if len(p.Nibbles) != 1 || p.Nibbles[0].Refs[0].Ref != "src/api/checkout.ts:3-9 @api the endpoint" {
+		t.Fatalf("plate = %+v", p)
+	}
+}

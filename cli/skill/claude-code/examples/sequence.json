@@ -3,9 +3,9 @@
   "title": "One upload, resize off the request path",
   "actors": [
     { "id": "client", "label": "browser" },
-    { "id": "api", "label": "upload-api" },
+    { "id": "api", "label": "handler.ts" },
     { "id": "queue", "label": "resize queue" },
-    { "id": "worker", "label": "resize-worker" },
+    { "id": "worker", "label": "resize.ts" },
     { "id": "s3", "label": "object store" }
   ],
   "steps": [

@@ -383,6 +383,50 @@ func validateCompare(raw []byte) error {
 	return nil
 }
 
+// AnchorLabels returns, by id, the label of every element whose label must
+// name real code when a ref anchors to it: map nodes, sequence actors and
+// sequence steps. Timeline elements, compare sides and nested maps are not
+// included — they name behaviour or a scenario, not a piece of code.
+func AnchorLabels(raw []byte) map[string]string {
+	var env struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil
+	}
+	type labelled struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+	}
+	out := map[string]string{}
+	add := func(els []labelled) {
+		for _, e := range els {
+			if e.ID != "" {
+				out[e.ID] = e.Label
+			}
+		}
+	}
+	switch env.Kind {
+	case "map":
+		var d struct {
+			Nodes []labelled `json:"nodes"`
+		}
+		if json.Unmarshal(raw, &d) == nil {
+			add(d.Nodes)
+		}
+	case "sequence":
+		var d struct {
+			Actors []labelled `json:"actors"`
+			Steps  []labelled `json:"steps"`
+		}
+		if json.Unmarshal(raw, &d) == nil {
+			add(d.Actors)
+			add(d.Steps)
+		}
+	}
+	return out
+}
+
 // CollectAnchors returns every stable element id in a valid visual document:
 // what a ref's @anchor or a reader comment may point at.
 func CollectAnchors(raw []byte) []string {

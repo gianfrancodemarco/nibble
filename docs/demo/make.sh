@@ -33,7 +33,7 @@ PLATE=$("$BIN" new --title "Why checkout slows down every hour" --about code \
   --title "One \`getPrice\` call touches three things; the **cache** is where the trouble starts." \
   --description "The [cache](@cache) sits between checkout and [Postgres](@db); misses go straight through." \
   --description-eli5 "The shop keeps a [short-term memory](@cache) of prices, so most of the time it does not have to ask the [main records](@db). When the memory has nothing, the request goes to the main records, which can only serve 20 at a time." \
-  --description-standard "[checkout-api](@checkout) calls getPrice per item. A hit returns from memory; a miss runs a SELECT through the shared [pool](@db). The pool has 20 connections, so correlated misses are the only way this picture hurts — which is exactly what synchronized expiry produces." \
+  --description-standard "The [endpoint](@checkout) calls getPrice per item. A hit returns from memory; a miss runs a SELECT through the shared [pool](@db). The pool has 20 connections, so correlated misses are the only way this picture hurts — which is exactly what synchronized expiry produces." \
   --visual "$ROOT/docs/demo/visuals/map.json" \
   --ref "src/api/checkout.ts:3-9 @checkout the endpoint" \
   --ref "src/cache/prices.ts:9-11 @cache the cache-first read" \

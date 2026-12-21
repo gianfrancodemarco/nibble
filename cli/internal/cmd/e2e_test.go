@@ -220,7 +220,7 @@ func TestEndToEndLedgerLoop(t *testing.T) {
 
 	// …the agent covers it and seals: the hunk is gone from the ledger.
 	if code, _, errb := run(t, ctx, "add", plate, "--title", "And the changelog says so.",
-		"--visual", mapV, "--ref", "CHANGES.md:2 @cache the changelog line"); code != 0 {
+		"--visual", mapV, "--ref", "CHANGES.md:2 @db the changelog line"); code != 0 {
 		t.Fatal(errb)
 	}
 	if code, _, errb := run(t, ctx, "done", plate); code != 0 {

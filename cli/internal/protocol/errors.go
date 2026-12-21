@@ -56,6 +56,7 @@ const (
 	CodeReplyOrphan             = "reply.orphan"
 	CodeReplyAnchor             = "reply.anchor"
 	CodeRefAnchorDangling       = "ref.anchor.dangling"
+	CodeRefAnchorLabel          = "ref.anchor.label"
 	CodeRefFPInvalid            = "ref.fp.invalid"
 	CodeNibbleProseDangling     = "nibble.prose.anchor.dangling"
 	CodePlateProseAnchor        = "plate.prose.anchor"

@@ -2,9 +2,9 @@
   "kind": "timeline",
   "title": "Every key expires on the hour",
   "lanes": [
-    { "id": "cache", "label": "price cache" },
-    { "id": "db", "label": "postgres" },
-    { "id": "checkout", "label": "checkout-api" }
+    { "id": "cache", "label": "prices.ts" },
+    { "id": "db", "label": "pool.ts" },
+    { "id": "checkout", "label": "checkout.ts" }
   ],
   "states": [
     {

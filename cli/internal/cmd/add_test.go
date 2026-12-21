@@ -11,7 +11,9 @@ import (
 	"github.com/gianfrancodemarco/nibble/cli/internal/protocol"
 )
 
-const testMap = `{"kind":"map","title":"what getPrice touches","nodes":[{"id":"cache","label":"cache"},{"id":"db","label":"db"}],"edges":[{"from":"cache","to":"db"}]}`
+// testMap's labels are real names from the fixture repo: cache is anchored
+// to src/prices.ts (whose lines call cache.set()), db to src/pool.ts.
+const testMap = `{"kind":"map","title":"what getPrice touches","nodes":[{"id":"cache","label":"cache"},{"id":"db","label":"pool.ts"}],"edges":[{"from":"cache","to":"db"}]}`
 
 func writeFile(t *testing.T, dir, name, content string) string {
 	t.Helper()

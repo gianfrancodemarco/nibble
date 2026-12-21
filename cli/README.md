@@ -30,7 +30,16 @@ nibble add   <plate> --title <md> [--description <md>] [--description-standard <
              #     --visual retry.json --ref "src/retry.ts:4-9 @retry the loop"
              # It needs a sealed plate (nibble.answers otherwise), names a
              # comment of the thread, and does not count against the
-             # nibble budget; done and the ledger are untouched
+             # nibble budget; done and the ledger are untouched.
+             # A map node, sequence actor or step a ref anchors to must be
+             # labelled with a real name from that ref — the file's name
+             # or an identifier in the lines — else ref.anchor.label, e.g.
+             #   --visual map.json   # node api labelled "upload-api"
+             #   --ref "src/upload/handler.ts:8-21 @api"
+             #   ✗ ref.anchor.label: element "api" is labelled "upload-api",
+             #     a name its code does not contain: label it with a real
+             #     name from the ref, one of handler.ts, handler, handle, …
+             # relabel the node "handler.ts" (role in detail) and re-run
 
 nibble done  <plate> [--check] [--json]
              # the coverage check, then the seal. On a worktree/range plate
